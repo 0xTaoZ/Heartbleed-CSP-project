@@ -32,7 +32,7 @@ Real flags never live in git. `level.env` only names the variable
 | 1 | `attack-01` | Leak portal **login credentials**, sign in, read the flag | `vulnerable` heap | **ready** |
 | 2 | `attack-02` | Steal the server's **TLS private key**, decrypt the portal's published secret | `vulnerable` heap | **ready** |
 | 3 | `attack-03` | Hijack a victim's live **session token**, replay it to the dashboard (no login) | `vulnerable` heap | **ready** |
-| 4 | `attack-04` | *TBD* (e.g. **heap grooming** to pull a specific secret reliably) | — | planned |
+| 4 | `attack-04` | Decrypt a captured victim TLS session with the stolen **private key** | `vulnerable` heap + pcap | **ready** |
 
 ### Defense (several levels)
 | id | objective | status |
@@ -42,6 +42,6 @@ Real flags never live in git. `level.env` only names the variable
 | `defense-03` | **Fuzz** the heartbeat parser to find the over-read automatically | planned |
 
 The attack levels escalate the *value* of what Heartbleed leaks (credentials →
-key → live session → reliable extraction); the defense levels walk from
-"patch it" to "catch it automatically". Level 4 and the defense specifics are
-placeholders — lock them in as the lab grows.
+key → live session → decrypting captured traffic with the stolen key); the
+defense levels walk from "patch it" to "catch it automatically". The defense
+specifics are placeholders — lock them in as the lab grows.

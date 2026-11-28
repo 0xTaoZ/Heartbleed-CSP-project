@@ -110,6 +110,23 @@ class WebHandler(BaseHTTPRequestHandler):
       self.send_header("Content-Length", str(len(blob)))
       self.end_headers()
       self.wfile.write(blob)
+    elif self.path == "/flag4.pcap":
+      # Level 4: the portal publishes a packet capture of a victim TLS session
+      # the vulnerable server recorded at boot. Anyone can download it; only the
+      # (Heartbleed-leaked) private key can decrypt the RSA key-exchange session
+      # inside and recover the level-4 flag.
+      try:
+        with open("/share/flag4.pcap", "rb") as f:
+          blob = f.read()
+      except OSError:
+        self.send_error(404, "level-4 capture not published yet")
+        return
+      self.send_response(200)
+      self.send_header("Content-Type", "application/vnd.tcpdump.pcap")
+      self.send_header("Content-Disposition", "attachment; filename=flag4.pcap")
+      self.send_header("Content-Length", str(len(blob)))
+      self.end_headers()
+      self.wfile.write(blob)
     elif self.path == "/dashboard":
       cookies = SimpleCookie(self.headers.get("Cookie", ""))
       session_cookie = cookies.get("session")
