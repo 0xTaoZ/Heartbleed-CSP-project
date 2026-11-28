@@ -27,6 +27,7 @@ victim's secret. The flag is inside the decrypted session.
   ready to decrypt the capture.
 
 ## Steps
+> Assumes the lab is already up. If not, see [docs/how-to-run.md](../../docs/how-to-run.md).
 ```bash
 # 1. leak the private key and carve it out (the level-2 skill), reversing the
 #    ~ / _ encoding the server used to keep it on one line in memory

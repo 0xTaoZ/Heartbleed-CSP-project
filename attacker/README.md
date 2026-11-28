@@ -10,7 +10,7 @@ job (level 1). The container does not get `shared/secrets.env`, so secrets have
 to be recovered from leaked memory, not read directly.
 
 ```bash
-docker compose exec attacker python3 heartbleedExploit.py vulnerable
+docker compose run --rm attacker python3 heartbleedExploit.py vulnerable
 ```
 
 Lab use only.
