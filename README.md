@@ -38,23 +38,34 @@ heartbleed-csp/
 
 ## How to reproduce
 
-> Work in progress — commands will be added as the lab is built.
+Clone and start — one command. Your unique per-player flags are generated
+automatically on first run (by the `secrets-init` service), so there's no
+manual setup step:
 
 ```bash
-docker compose build
-docker compose up
+docker compose up --build -d
 ```
+
+The first build compiles OpenSSL 1.0.1f from source and takes a few minutes;
+later runs use the cache. Then open the portal at <http://localhost:8090> and
+play (see below). To rotate your flags later: `scripts/gen-secrets.sh --force`.
 
 ## Playing the CTF
 
 The lab is structured as a capture-the-flag game. Each challenge lives in its own
-folder under `levels/` and is driven by the `ctf.sh` controller:
+folder under `levels/` and is driven by the `ctf.sh` controller. Run it with no
+arguments for a quick-start guide:
 
 ```bash
-./ctf.sh levels                     # list all levels and their status
+./ctf.sh                            # welcome + first-time setup steps
+./ctf.sh levels                     # list all levels, status, and your score
 ./ctf.sh brief  attack-01           # read a level's objective + hints
-./ctf.sh submit attack-01 'CTF_FLAG{...}'   # grade your flag
+./ctf.sh submit attack-01 'CTF_FLAG{...}'   # grade your flag (+points)
+./ctf.sh progress                   # your score and what to play next
 ```
+
+Solved levels are remembered locally (in the gitignored `.ctf_progress`), so
+`levels` and `progress` track your running score out of 1000.
 
 Level 1 (`attack-01`): leak the portal's login credentials from the vulnerable
 TLS server with Heartbleed, then sign in at <http://localhost:8090> to reveal the

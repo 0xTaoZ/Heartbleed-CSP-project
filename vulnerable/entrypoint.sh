@@ -16,6 +16,14 @@ if [ "$#" -gt 0 ]; then
   exec "$@"
 fi
 
+# Load this player's secrets, generated once into the shared lab config by the
+# `secrets-init` service (see docker-compose.yml). This keeps the lab a
+# one-command start: `docker compose up` needs no manual secrets step.
+if [ -f /labcfg/secrets.env ]; then
+  # shellcheck disable=SC1091
+  . /labcfg/secrets.env
+fi
+
 # Secrets come from shared/secrets.env; fail early if missing.
 : "${LAB_USER:?LAB_USER not set}"
 : "${LAB_PASS:?LAB_PASS not set}"

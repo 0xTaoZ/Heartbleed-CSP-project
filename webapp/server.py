@@ -5,6 +5,29 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
 
+
+def _load_secrets(path="/labcfg/secrets.env"):
+    """Load KEY=VALUE lines from the shared secrets file into the environment.
+
+    The file is generated once by the `secrets-init` service (see
+    docker-compose.yml), so `docker compose up` is a one-command start with no
+    manual secrets step. Real environment variables still take precedence
+    (setdefault), and a missing file is fine (build/CI, or running standalone).
+    """
+    try:
+        with open(path) as fh:
+            for line in fh:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, val = line.split("=", 1)
+                os.environ.setdefault(key.strip(), val.strip())
+    except OSError:
+        pass
+
+
+_load_secrets()
+
 HOST = "0.0.0.0"
 PORT = 8080
 

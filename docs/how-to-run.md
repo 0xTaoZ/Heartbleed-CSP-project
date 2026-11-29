@@ -8,20 +8,17 @@ Simple steps to build and run the three containers.
 - On an Apple Silicon Mac, colima must have Rosetta on (`vmType: vz`,
   `rosetta: true`) so the amd64 images can build.
 
-## 1. Make the secrets file (first time only)
+## 1. Secrets (automatic — nothing to do)
 
-The servers read fake secrets from `shared/secrets.env`. This file is not in
-git, so you make it once. Copy the example:
+The servers read fake secrets from `shared/secrets.env` (not in git). You do
+**not** need to create it: on the first `docker compose up`, the one-shot
+`secrets-init` service generates a unique set for you, so every player gets
+their own flags. It won't overwrite an existing file.
 
-```sh
-cp shared/secrets.env.example shared/secrets.env
-```
-
-Or generate a unique set (recommended — gives every player their own flags, so
-no two players share a flag value):
+To rotate your flags later, or make your own by hand:
 
 ```sh
-scripts/gen-secrets.sh
+scripts/gen-secrets.sh --force     # replace with a fresh random set
 ```
 
 ## 2. Build the images

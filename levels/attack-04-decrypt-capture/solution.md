@@ -23,9 +23,11 @@
      | sed 's/^keypem=//' | tr '~_' '\n ' > server.key
    ```
 3. Player downloads `http://localhost:8090/flag4.pcap`.
-4. Player decrypts with the key (tshark ships in the attacker image):
+4. Player decrypts with the key. tshark ships in the attacker image, so route
+   it through `docker compose run` (folder-name independent — no host install):
    ```bash
-   tshark -r flag4.pcap -o 'uat:rsa_keys:"server.key",""' -d tcp.port==4434,tls \
+   docker compose run --rm -v "$PWD:/data" -w /data attacker \
+     tshark -r flag4.pcap -o 'uat:rsa_keys:"server.key",""' -d tcp.port==4434,tls \
      -Y http.request -T fields -e http.request.uri
    # /account?corp_secret=CTF_FLAG{...}
    ```
