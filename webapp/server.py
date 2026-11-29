@@ -1,5 +1,6 @@
 import html
 import os
+import re
 import secrets
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -99,13 +100,25 @@ LEVELS_DIR = "/levels"
 DOCS_DIR = "/docs"
 
 
+# The briefs use repo-relative links (correct on GitHub); rewrite the internal
+# ones to their portal routes so they also work when rendered here.
+_LINK_REWRITES = [
+    (re.compile(r'href="[^"]*docs/how-to-run\.md"'), 'href="/guide"'),
+    (re.compile(r'href="[^"]*levels/README\.md"'), 'href="/map"'),
+]
+
+
 def render_markdown(text):
   """Render trusted lab markdown to HTML (falls back to a <pre> block)."""
   if _markdown_lib is not None:
-    return _markdown_lib.markdown(
+    out = _markdown_lib.markdown(
         text, extensions=["fenced_code", "tables", "sane_lists"]
     )
-  return "<pre>" + html.escape(text) + "</pre>"
+  else:
+    out = "<pre>" + html.escape(text) + "</pre>"
+  for pattern, repl in _LINK_REWRITES:
+    out = pattern.sub(repl, out)
+  return out
 
 
 def read_text(path):
