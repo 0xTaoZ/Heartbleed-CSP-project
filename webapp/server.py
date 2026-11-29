@@ -5,6 +5,11 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
 
+try:
+    import markdown as _markdown_lib
+except Exception:  # fallback if the package isn't installed (e.g. bare run)
+    _markdown_lib = None
+
 
 def _load_secrets(path="/labcfg/secrets.env"):
     """Load KEY=VALUE lines from the shared secrets file into the environment.
@@ -81,6 +86,153 @@ def page(title, content):
 """
 
 
+# --- Reading the lab docs in the browser (read-only) -----------------------
+# The level briefs (challenge.md), the progression (levels/README.md) and the
+# how-to are mounted read-only and rendered as HTML. solution.md is NEVER
+# served: only challenge.md is reachable, via an allowlist built from real
+# directories, and no path is ever constructed from raw request input.
+LEVELS_DIR = "/levels"
+DOCS_DIR = "/docs"
+
+
+def render_markdown(text):
+  """Render trusted lab markdown to HTML (falls back to a <pre> block)."""
+  if _markdown_lib is not None:
+    return _markdown_lib.markdown(
+        text, extensions=["fenced_code", "tables", "sane_lists"]
+    )
+  return "<pre>" + html.escape(text) + "</pre>"
+
+
+def read_text(path):
+  try:
+    with open(path, encoding="utf-8") as fh:
+      return fh.read()
+  except OSError:
+    return None
+
+
+def parse_level_env(path):
+  text = read_text(path)
+  if text is None:
+    return None
+  data = {}
+  for line in text.splitlines():
+    line = line.strip()
+    if not line or line.startswith("#") or "=" not in line:
+      continue
+    k, v = line.split("=", 1)
+    data[k.strip()] = v.strip().strip('"').strip("'")
+  return data
+
+
+def list_levels():
+  levels = []
+  try:
+    names = sorted(os.listdir(LEVELS_DIR))
+  except OSError:
+    return levels
+  for name in names:
+    d = os.path.join(LEVELS_DIR, name)
+    if name == "_template" or not os.path.isdir(d):
+      continue
+    env = parse_level_env(os.path.join(d, "level.env"))
+    if env and env.get("LEVEL_ID"):
+      env["_dir"] = name
+      levels.append(env)
+  levels.sort(key=lambda e: int(e.get("LEVEL_NUMBER") or 999))
+  return levels
+
+
+def challenge_path_for(level_id):
+  """Map a level id from the URL to its challenge.md via an allowlist of real
+  directories. Only challenge.md is ever returned — never solution.md — and
+  the path is never built from raw request input."""
+  for env in list_levels():
+    if env.get("LEVEL_ID") == level_id:
+      return os.path.join(LEVELS_DIR, env["_dir"], "challenge.md")
+  return None
+
+
+NAV = (
+    '<nav class="nav">'
+    '<a href="/">← Portal</a>'
+    '<a href="/play">Challenges</a>'
+    '<a href="/map">Progression</a>'
+    '<a href="/guide">How to run</a>'
+    "</nav>"
+)
+
+
+def doc_page(title, body_html):
+  return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{html.escape(title)}</title>
+  <style>
+    body {{ background: #f1f3f5; color: #212529; font-family: Arial, sans-serif; margin: 0; line-height: 1.55; }}
+    .nav {{ background: #1864ab; padding: 0.75rem 1rem; }}
+    .nav a {{ color: #fff; margin-right: 1.25rem; text-decoration: none; font-weight: bold; }}
+    .nav a:hover {{ text-decoration: underline; }}
+    main {{ background: white; border-radius: 8px; box-shadow: 0 3px 15px rgba(0,0,0,0.12); margin: 1.5rem auto; max-width: 820px; padding: 1.5rem 2rem 2.5rem; }}
+    h1, h2, h3 {{ line-height: 1.25; }}
+    h2 {{ border-bottom: 1px solid #e9ecef; padding-bottom: 0.3rem; margin-top: 2rem; }}
+    a {{ color: #1864ab; }}
+    code {{ background: #e9ecef; padding: 0.1rem 0.35rem; border-radius: 3px; color: #d6336c; font-size: 0.95em; }}
+    pre {{ background: #0b1021; color: #e6edf3; padding: 1rem; border-radius: 6px; overflow-x: auto; }}
+    pre code {{ background: none; color: inherit; padding: 0; }}
+    table {{ border-collapse: collapse; width: 100%; margin: 1rem 0; }}
+    th, td {{ border: 1px solid #dee2e6; padding: 0.5rem 0.7rem; text-align: left; }}
+    th {{ background: #f1f3f5; }}
+    details {{ background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 6px; padding: 0.5rem 0.9rem; margin: 0.5rem 0; }}
+    summary {{ cursor: pointer; font-weight: bold; }}
+    ul.levels {{ list-style: none; padding: 0; }}
+    ul.levels li {{ border: 1px solid #e9ecef; border-radius: 6px; margin: 0.6rem 0; padding: 0.8rem 1rem; }}
+    ul.levels a {{ font-weight: bold; font-size: 1.05rem; }}
+    .badge {{ display: inline-block; border-radius: 10px; font-size: 0.75rem; font-weight: bold; padding: 0.1rem 0.6rem; margin-left: 0.5rem; }}
+    .badge.ready {{ background: #ebfbee; color: #2b8a3e; }}
+    .badge.planned {{ background: #f1f3f5; color: #868e96; }}
+    .meta {{ color: #868e96; font-size: 0.9rem; margin-top: 0.25rem; }}
+  </style>
+</head>
+<body>
+  {NAV}
+  <main>{body_html}</main>
+</body>
+</html>
+"""
+
+
+def play_index():
+  items = []
+  for env in list_levels():
+    status = env.get("LEVEL_STATUS", "planned")
+    badge = "ready" if status == "ready" else "planned"
+    lid = html.escape(env.get("LEVEL_ID", ""))
+    title = html.escape(env.get("LEVEL_TITLE", lid))
+    num = html.escape(env.get("LEVEL_NUMBER", "?"))
+    pts = html.escape(env.get("LEVEL_POINTS", "0"))
+    cat = html.escape(env.get("LEVEL_CATEGORY", ""))
+    if status == "ready":
+      head = f'<a href="/play/{lid}">Level {num} — {title}</a>'
+    else:
+      head = f"Level {num} — {title}"
+    items.append(
+        f'<li>{head}<span class="badge {badge}">{html.escape(status)}</span>'
+        f'<div class="meta">{cat} · {pts} points</div></li>'
+    )
+  body = (
+      "<h1>Challenges</h1>"
+      "<p>Read a brief here, then play it from your terminal. Grade flags with "
+      "<code>./ctf.sh submit &lt;level-id&gt; '&lt;flag&gt;'</code> — the portal "
+      "only shows the briefs, it doesn't grade.</p>"
+      f'<ul class="levels">{"".join(items)}</ul>'
+  )
+  return doc_page("Challenges", body)
+
+
 def login_page(message=""):
   return page(
       "Heartbleed Lab Login",
@@ -95,6 +247,11 @@ def login_page(message=""):
           <input id="password" name="password" type="password" required>
           <button type="submit">Sign in to Dashboard</button>
         </form>
+        <p style="margin-top:1.5rem">
+          <a href="/play">Challenge briefs</a> &middot;
+          <a href="/map">Progression</a> &middot;
+          <a href="/guide">How to run</a>
+        </p>
         """,
   )
 
@@ -175,7 +332,7 @@ class WebHandler(BaseHTTPRequestHandler):
                 <div class="success">Session Active & Authenticated!</div>
                 <p>Your secret authentication token and flag are currently resident in runtime memory:</p>
                 <p><code>{html.escape(session_data['flag'])}</code></p>
-                <p><a href="/logout">Sign out</a></p>
+                <p><a href="/play">Challenge briefs</a> &middot; <a href="/logout">Sign out</a></p>
                 """,
           )
       )
@@ -189,6 +346,31 @@ class WebHandler(BaseHTTPRequestHandler):
           "Set-Cookie", "session=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT"
       )
       self.end_headers()
+    elif self.path in ("/play", "/play/"):
+      self.send_html(play_index())
+    elif self.path.startswith("/play/"):
+      # Only challenge.md, resolved through the directory allowlist. An unknown
+      # or malformed id simply 404s; solution.md is never reachable.
+      level_id = self.path[len("/play/"):].strip("/")
+      cpath = challenge_path_for(level_id)
+      text = read_text(cpath) if cpath else None
+      if text is None:
+        self.send_error(404, "no such challenge")
+        return
+      self.send_html(doc_page(f"Level — {html.escape(level_id)}",
+                              render_markdown(text)))
+    elif self.path == "/guide":
+      text = read_text(os.path.join(DOCS_DIR, "how-to-run.md"))
+      if text is None:
+        self.send_error(404, "guide not available")
+        return
+      self.send_html(doc_page("How to run", render_markdown(text)))
+    elif self.path == "/map":
+      text = read_text(os.path.join(LEVELS_DIR, "README.md"))
+      if text is None:
+        self.send_error(404, "progression not available")
+        return
+      self.send_html(doc_page("Progression", render_markdown(text)))
     else:
       self.send_error(404)
 

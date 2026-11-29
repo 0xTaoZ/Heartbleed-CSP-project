@@ -92,9 +92,13 @@ services:
 
     # labshare (read-only): the ciphertext the vulnerable server published, so
     # the portal serves it at /flag2.enc. ./shared: this player's secrets.
+    # ./levels + ./docs (read-only): rendered as HTML briefs in the portal.
+    # Only challenge.md and the how-to are served — never solution.md.
     volumes:
       - labshare:/share:ro
       - ./shared:/labcfg:ro
+      - ./levels:/levels:ro
+      - ./docs:/docs:ro
 
     networks:
       - labnet
