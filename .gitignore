@@ -32,6 +32,9 @@ leak*.bin
 *.enc
 *.pcap
 
+# Per-player progress/score tracked by ctf.sh (local state, not source).
+.ctf_progress
+
 # OS / editor junk
 .DS_Store
 Thumbs.db

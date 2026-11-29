@@ -2,11 +2,15 @@
 # ctf.sh — game controller for the Heartbleed CTF.
 # Reads the self-contained level folders under levels/ and grades flags against
 # the real secrets in shared/secrets.env (gitignored). POSIX sh, no deps.
+#
+# Your solves are remembered in .ctf_progress (gitignored) so `levels` and
+# `progress` can show your score.
 set -eu
 
 ROOT=$(cd "$(dirname "$0")" && pwd)
 LEVELS_DIR="$ROOT/levels"
 SECRETS="$ROOT/shared/secrets.env"
+PROGRESS="$ROOT/.ctf_progress"
 
 c_reset=''; c_bold=''; c_green=''; c_red=''; c_dim=''
 if [ -t 1 ]; then
@@ -38,18 +42,67 @@ real_flag() {
   printf '%s' "$val" | sed 's/[[:space:]]*$//'
 }
 
+# --- progress tracking (per-player, gitignored) ---------------------------
+is_solved()   { [ -f "$PROGRESS" ] && grep -qxF "$1" "$PROGRESS"; }
+mark_solved() { is_solved "$1" || printf '%s\n' "$1" >> "$PROGRESS"; }
+
+level_ids() {
+  for d in "$LEVELS_DIR"/*/; do
+    [ -f "$d/level.env" ] || continue
+    case "$d" in */_template/) continue ;; esac
+    basename "$d"
+  done | tr '\n' ' '
+}
+
+# Echo the first playable, unsolved level id (in order), or nothing.
+next_unsolved() {
+  for _id in $(level_ids); do
+    load_level "$_id" || continue
+    [ "$LEVEL_STATUS" = ready ] || continue
+    if ! is_solved "$LEVEL_ID"; then printf '%s' "$LEVEL_ID"; return 0; fi
+  done
+  return 0
+}
+
+# "Solved X/Y levels · P/T points" plus a banner once everything's done.
+scoreboard() {
+  _sc=0; _tc=0; _sp=0; _tp=0
+  for _id in $(level_ids); do
+    load_level "$_id"
+    [ "$LEVEL_STATUS" = ready ] || continue
+    _tc=$((_tc + 1)); _tp=$((_tp + ${LEVEL_POINTS:-0}))
+    if is_solved "$LEVEL_ID"; then _sc=$((_sc + 1)); _sp=$((_sp + ${LEVEL_POINTS:-0})); fi
+  done
+  printf '%sSolved %d/%d levels · %d/%d points%s\n' "$c_bold" "$_sc" "$_tc" "$_sp" "$_tp" "$c_reset"
+  if [ "$_tc" -gt 0 ] && [ "$_sc" -eq "$_tc" ]; then
+    printf '%s*** All levels solved — nice work! ***%s\n' "$c_green" "$c_reset"
+  fi
+  return 0
+}
+
 cmd_levels() {
-  printf '%s%-11s %-3s %-9s %-7s %s%s\n' "$c_bold" "ID" "#" "CATEGORY" "STATUS" "TITLE" "$c_reset"
+  printf '%s%-11s %-3s %-9s %-8s %s%s\n' "$c_bold" "ID" "#" "CATEGORY" "STATUS" "TITLE" "$c_reset"
   for d in "$LEVELS_DIR"/*/; do
     [ -f "$d/level.env" ] || continue
     case "$d" in */_template/) continue ;; esac
     ( load_level "$(basename "$d")"
-      badge=$LEVEL_STATUS
-      [ "$LEVEL_STATUS" = ready ] && badge="${c_green}ready${c_reset}" || badge="${c_dim}planned${c_reset}"
-      printf '%-11s %-3s %-9s %-16s %s\n' \
-        "$LEVEL_ID" "${LEVEL_NUMBER:-?}" "$LEVEL_CATEGORY" "$badge" "$LEVEL_TITLE"
+      if is_solved "$LEVEL_ID"; then col=$c_green; st="solved"
+      elif [ "$LEVEL_STATUS" = ready ]; then col=$c_bold; st="open"
+      else col=$c_dim; st="planned"; fi
+      printf '%-11s %-3s %-9s %s%-8s%s %s\n' \
+        "$LEVEL_ID" "${LEVEL_NUMBER:-?}" "$LEVEL_CATEGORY" "$col" "$st" "$c_reset" "$LEVEL_TITLE"
     )
   done
+  echo
+  scoreboard
+}
+
+cmd_progress() {
+  scoreboard
+  _next=$(next_unsolved)
+  if [ -n "$_next" ]; then
+    printf 'Next up: %s./ctf.sh brief %s%s\n' "$c_bold" "$_next" "$c_reset"
+  fi
 }
 
 cmd_brief()    { load_level "${1:?usage: ctf.sh brief <level-id>}";    cat "$LEVEL_DIR/challenge.md"; }
@@ -62,38 +115,49 @@ cmd_submit() {
   want=$(real_flag)
   [ -n "$want" ] || die "No flag configured. Create $SECRETS with $LEVEL_FLAG_VAR set (see shared/secrets.env.example)."
   if [ "$guess" = "$want" ]; then
+    mark_solved "$LEVEL_ID"
     printf '%s[+] Correct — %s solved! +%s points%s\n' "$c_green" "$LEVEL_ID" "${LEVEL_POINTS:-0}" "$c_reset"
+    _next=$(next_unsolved)
+    if [ -n "$_next" ]; then
+      printf 'Next up: %s./ctf.sh brief %s%s\n' "$c_bold" "$_next" "$c_reset"
+    else
+      printf '%s*** That was the last one — all levels solved! ***%s\n' "$c_green" "$c_reset"
+    fi
+    echo; scoreboard
   else
     printf '%s[-] Wrong flag for %s. Keep leaking.%s\n' "$c_red" "$LEVEL_ID" "$c_reset"; exit 1
   fi
 }
 
-level_ids() {
-  for d in "$LEVELS_DIR"/*/; do
-    [ -f "$d/level.env" ] || continue
-    case "$d" in */_template/) continue ;; esac
-    basename "$d"
-  done | tr '\n' ' '
-}
-
 usage() {
   ids=$(level_ids)
   cat <<EOF
-${c_bold}Heartbleed CTF${c_reset}
-  ./ctf.sh levels               list all levels and their status
-  ./ctf.sh brief    <level-id>  show a level's challenge brief
-  ./ctf.sh submit   <level-id> <flag>   grade a flag
-  ./ctf.sh solution <level-id>  instructor: show the reference solution
+${c_bold}Heartbleed CTF${c_reset} — capture the flags by exploiting a vulnerable TLS server.
+
+${c_bold}First time? Two commands to get playing:${c_reset}
+  1. docker compose up --build -d      start the lab (first build takes a few minutes;
+                                       your unique flags are generated automatically)
+  2. ./ctf.sh brief attack-01          read level 1 and start hacking
+                                       (portal: http://localhost:8090)
+
+${c_bold}Commands:${c_reset}
+  ./ctf.sh levels                  list levels, status, and your score
+  ./ctf.sh brief    <level-id>     show a level's challenge brief (with hints)
+  ./ctf.sh submit   <level-id> <flag>    grade a flag
+  ./ctf.sh progress                show your score so far
+  ./ctf.sh solution <level-id>     instructor: show the reference solution
 
 Level ids: $ids
+Stuck on a level? Each brief ends with progressive hints — reveal them as needed.
 EOF
 }
 
 case "${1:-}" in
-  levels|list) cmd_levels ;;
-  brief|show)  shift; cmd_brief "$@" ;;
-  submit)      shift; cmd_submit "$@" ;;
-  solution)    shift; cmd_solution "$@" ;;
-  ''|-h|--help|help) usage ;;
+  levels|list)           cmd_levels ;;
+  brief|show)            shift; cmd_brief "$@" ;;
+  submit)                shift; cmd_submit "$@" ;;
+  solution)              shift; cmd_solution "$@" ;;
+  progress|score|status) cmd_progress ;;
+  ''|-h|--help|help|start) usage ;;
   *) usage; exit 1 ;;
 esac
