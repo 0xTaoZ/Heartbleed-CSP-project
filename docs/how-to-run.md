@@ -42,6 +42,11 @@ Expected output:
 - `OpenSSL 1.0.1f 6 Jan 2014` (vulnerable)
 - `OpenSSL 1.0.1g 7 Apr 2014` (patched)
 
+> `patched` is an optional **control** (the Heartbleed fix — no level targets
+> it), gated behind a Compose profile so the default build skips its second
+> OpenSSL compile. The command above builds it on demand. To run it alongside
+> the lab: `docker compose --profile control up`.
+
 ## 4. Run the lab
 
 ```sh
@@ -49,8 +54,9 @@ docker compose up -d
 docker compose ps
 ```
 
-`vulnerable`, `patched`, and `webapp` should be `Up`. `attacker` runs the
-Heartbleed attack against `vulnerable` and then exits.
+`vulnerable` and `webapp` should be `Up` (`patched` starts only with
+`--profile control`). `attacker` runs the Heartbleed attack against
+`vulnerable` and then exits.
 
 ## 5. See the servers listening
 

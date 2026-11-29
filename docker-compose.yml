@@ -51,6 +51,13 @@ services:
       context: ./patched
     platform: linux/amd64
 
+    # The patched server is the CONTROL (shows 1.0.1g doesn't leak); no level
+    # targets it. It's gated behind a profile so the default `docker compose up`
+    # skips its second OpenSSL compile. Bring it in with:
+    #   docker compose --profile control up
+    profiles:
+      - control
+
     depends_on:
       secrets-init:
         condition: service_completed_successfully
@@ -123,10 +130,11 @@ services:
       context: ./attacker
     platform: linux/amd64
 
+    # Wait for the target TLS server (and the portal) to be ready before the
+    # exploit runs. Not patched — it's an optional control the exploit never
+    # touches (see its `profiles: [control]`).
     depends_on:
       vulnerable:
-        condition: service_healthy
-      patched:
         condition: service_healthy
       webapp:
         condition: service_healthy
