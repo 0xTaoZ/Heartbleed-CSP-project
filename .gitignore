@@ -25,6 +25,13 @@ crash-*
 # never commit the real flag/token. Only the .example template is tracked.
 shared/secrets.env
 
+# Player-generated artifacts from solving the CTF (raw memory leaks, the
+# downloaded ciphertext, and packet captures). Regenerated each playthrough,
+# never source. Carved keys are already covered by *.pem / *.key above.
+leak*.bin
+*.enc
+*.pcap
+
 # OS / editor junk
 .DS_Store
 Thumbs.db
