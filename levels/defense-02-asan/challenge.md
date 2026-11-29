@@ -7,8 +7,8 @@ Patching after the fact (defense-01) only helps once you *know* about the bug �
 and Heartbleed sat in shipped OpenSSL for over two years. Could a build-time
 tool have caught it first? Yes. **AddressSanitizer** (ASan) instruments every
 memory access and aborts the instant code reads past a heap buffer. Here you
-compile a minimal reconstruction of the vulnerable heartbeat handler under ASan
-and watch it catch the exact over-read that Heartbleed is.
+compile the real 1.0.1f heartbeat handler under ASan and watch it catch the
+exact over-read that Heartbleed is.
 
 ## Your objective
 Build `detection/defense-02-asan/heartbeat.c` with AddressSanitizer and run it.
@@ -16,9 +16,10 @@ ASan reports a `heap-buffer-overflow` READ on the over-read. Confirm the catch
 to earn the flag.
 
 ## What you're given
-- `detection/defense-02-asan/heartbeat.c` — a ~40-line reconstruction of OpenSSL
-  1.0.1f's `tls1_process_heartbeat`: it trusts the attacker's payload length and
-  copies that many bytes out of the request, with no bounds check.
+- `detection/defense-02-asan/heartbeat.c` — OpenSSL 1.0.1f's `tls1_process_heartbeat`
+  copied **verbatim** from `ssl/t1_lib.c` (with minimal glue so it compiles): it
+  trusts the attacker's payload length and copies that many bytes out of the
+  request, with no bounds check.
 - `detection/defense-02-asan/verify.sh` — compiles it with `-fsanitize=address`
   inside a throwaway `gcc` container, runs it, confirms ASan caught the
   over-read, and reveals your flag. (Needs Docker; no lab server required.)

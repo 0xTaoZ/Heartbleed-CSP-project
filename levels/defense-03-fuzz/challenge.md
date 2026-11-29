@@ -16,8 +16,9 @@ and watch the fuzzer find an over-read on its own. Confirm the crash to earn the
 flag.
 
 ## What you're given
-- `detection/defense-03-fuzz/heartbeat_fuzz.c` — the defense-02 parser plus a
-  minimal, dependency-free fuzzing loop that generates random heartbeat records.
+- `detection/defense-03-fuzz/heartbeat_fuzz.c` — the same verbatim OpenSSL 1.0.1f
+  `tls1_process_heartbeat` as defense-02, plus a minimal, dependency-free fuzzing
+  loop that generates random heartbeat records.
 - `detection/defense-03-fuzz/verify.sh` — compiles it with `-fsanitize=address`
   in a throwaway `gcc` container, runs it, confirms the fuzzer tripped ASan, and
   reveals your flag. (Needs Docker; no lab server required.)

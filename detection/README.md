@@ -7,7 +7,7 @@ lives under `levels/`; the runnable implementation lives here.
 | level | here | status |
 |-------|------|--------|
 | `defense-01` | `defense-01-patch/verify.sh` — run the exploit against the patched 1.0.1g control and prove the over-read is gone | ready |
-| `defense-02` | `defense-02-asan/` — AddressSanitizer catches the over-read in a minimal heartbeat parser at build time | ready |
+| `defense-02` | `defense-02-asan/` — AddressSanitizer catches the over-read in OpenSSL 1.0.1f's real heartbeat handler at build time | ready |
 | `defense-03` | `defense-03-fuzz/` — a tiny fuzzer finds the over-read automatically under ASan | ready |
 
 Play `defense-01`:

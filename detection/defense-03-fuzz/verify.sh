@@ -1,8 +1,9 @@
 #!/bin/sh
 # detection/defense-03-fuzz/verify.sh — defense level 3 (fuzzing).
 #
-# Builds a tiny fuzzer over the same vulnerable heartbeat parser with
-# AddressSanitizer and runs it. The fuzzer generates random records until one
+# Builds a tiny fuzzer over OpenSSL 1.0.1f's real tls1_process_heartbeat (the
+# same verbatim function as defense-02) under AddressSanitizer and runs it. The
+# fuzzer generates random records until one
 # over-reads and ASan aborts — rediscovering Heartbleed automatically. On a
 # confirmed crash it reveals LAB_FLAG_D3.
 #

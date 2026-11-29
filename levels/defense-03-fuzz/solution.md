@@ -12,7 +12,7 @@
 4. `./ctf.sh submit defense-03 '<flag>'`.
 
 ## Root cause / what it teaches
-Same bug as defense-02, found a different way: instead of hand-crafting the
+Same real 1.0.1f function as defense-02, found a different way: instead of hand-crafting the
 trigger, the fuzzer mutates the input (random records with a length field biased
 large) and the sanitizer catches the first over-read. This is the
 automated-discovery lesson — fuzzing plus a sanitizer finds memory-safety bugs

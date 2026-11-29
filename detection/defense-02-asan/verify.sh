@@ -1,8 +1,8 @@
 #!/bin/sh
 # detection/defense-02-asan/verify.sh — defense level 2 (build-time detection).
 #
-# Compiles a minimal reconstruction of the vulnerable heartbeat handler with
-# AddressSanitizer and runs it. ASan catches the over-read (a heap-buffer-overflow
+# Compiles OpenSSL 1.0.1f's real tls1_process_heartbeat (verbatim, with minimal
+# glue) under AddressSanitizer and runs it. ASan catches the over-read (a heap-buffer-overflow
 # READ) that Heartbleed is. On a confirmed catch it reveals LAB_FLAG_D2.
 #
 # Needs Docker (compiles in a throwaway gcc image); no lab server required.
