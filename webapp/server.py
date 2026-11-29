@@ -70,7 +70,10 @@ def page(title, content):
   <title>{html.escape(title)}</title>
   <style>
     body {{ background: #f1f3f5; color: #212529; font-family: Arial, sans-serif; margin: 0; }}
-    main {{ background: white; border-radius: 8px; box-shadow: 0 3px 15px rgba(0,0,0,0.12); margin: 5rem auto; max-width: 520px; padding: 2rem; }}
+    .nav {{ background: #1864ab; padding: 0.75rem 1rem; }}
+    .nav a {{ color: #fff; margin-right: 1.25rem; text-decoration: none; font-weight: bold; }}
+    .nav a:hover {{ text-decoration: underline; }}
+    main {{ background: white; border-radius: 8px; box-shadow: 0 3px 15px rgba(0,0,0,0.12); margin: 3rem auto; max-width: 520px; padding: 2rem; }}
     label {{ display: block; font-weight: bold; margin-top: 1rem; }}
     input {{ box-sizing: border-box; margin-top: 0.4rem; padding: 0.7rem; width: 100%; }}
     button {{ background: #1864ab; border: 0; border-radius: 4px; color: white; cursor: pointer; margin-top: 1.5rem; padding: 0.75rem 1.25rem; }}
@@ -80,6 +83,7 @@ def page(title, content):
   </style>
 </head>
 <body>
+  {NAV}
   <main>{content}</main>
 </body>
 </html>
@@ -156,10 +160,10 @@ def challenge_path_for(level_id):
 
 NAV = (
     '<nav class="nav">'
-    '<a href="/">← Portal</a>'
+    '<a href="/guide">How to run</a>'
     '<a href="/play">Challenges</a>'
     '<a href="/map">Progression</a>'
-    '<a href="/guide">How to run</a>'
+    '<a href="/">Portal</a>'
     "</nav>"
 )
 
@@ -247,11 +251,6 @@ def login_page(message=""):
           <input id="password" name="password" type="password" required>
           <button type="submit">Sign in to Dashboard</button>
         </form>
-        <p style="margin-top:1.5rem">
-          <a href="/play">Challenge briefs</a> &middot;
-          <a href="/map">Progression</a> &middot;
-          <a href="/guide">How to run</a>
-        </p>
         """,
   )
 
@@ -332,7 +331,7 @@ class WebHandler(BaseHTTPRequestHandler):
                 <div class="success">Session Active & Authenticated!</div>
                 <p>Your secret authentication token and flag are currently resident in runtime memory:</p>
                 <p><code>{html.escape(session_data['flag'])}</code></p>
-                <p><a href="/play">Challenge briefs</a> &middot; <a href="/logout">Sign out</a></p>
+                <p><a href="/logout">Sign out</a></p>
                 """,
           )
       )
