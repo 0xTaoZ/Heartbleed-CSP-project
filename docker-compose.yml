@@ -1,12 +1,34 @@
 services:
+  # One-shot bootstrap: generate this player's unique shared/secrets.env if it
+  # doesn't exist yet, so `docker compose up` is the only command needed to play
+  # (no manual secrets step). Uses the same generator a player could run by hand
+  # (scripts/gen-secrets.sh); it won't clobber an existing file.
+  secrets-init:
+    image: python:3.12-slim
+    volumes:
+      - ./shared:/shared
+      - ./scripts:/scripts:ro
+    command: ["sh", "/scripts/gen-secrets.sh"]
+    restart: "no"
+
   vulnerable:
     build:
       context: ./vulnerable
     platform: linux/amd64
 
-    env_file:
-      - path: ./shared/secrets.env
-        required: false
+    # Wait for secrets-init to produce shared/secrets.env, then read it at
+    # runtime (the entrypoint sources /labcfg/secrets.env). No env_file, so the
+    # lab boots on first `up` even though the file didn't exist at parse time.
+    depends_on:
+      secrets-init:
+        condition: service_completed_successfully
+
+    # labshare: the entrypoint encrypts the level-2 flag to this server's public
+    # key and writes the ciphertext here; the webapp mounts it to publish it.
+    # ./shared (read-only) carries this player's generated secrets.
+    volumes:
+      - labshare:/share
+      - ./shared:/labcfg:ro
 
     networks:
       - labnet
@@ -29,9 +51,20 @@ services:
       context: ./patched
     platform: linux/amd64
 
-    env_file:
-      - path: ./shared/secrets.env
-        required: false
+    # The patched server is the CONTROL (shows 1.0.1g doesn't leak); no level
+    # targets it. It's gated behind a profile so the default `docker compose up`
+    # skips its second OpenSSL compile. Bring it in with:
+    #   docker compose --profile control up
+    profiles:
+      - control
+
+    depends_on:
+      secrets-init:
+        condition: service_completed_successfully
+
+    # This player's secrets, read at runtime by the entrypoint.
+    volumes:
+      - ./shared:/labcfg:ro
 
     networks:
       - labnet
@@ -55,14 +88,24 @@ services:
 
     # The portal checks logins against the SAME secrets the vulnerable server
     # keeps in memory, so the credentials a player leaks via Heartbleed are
-    # exactly what signs them in. required:false keeps build and CI working.
-    env_file:
-      - path: ./shared/secrets.env
-        required: false
+    # exactly what signs them in. It reads them at runtime from ./shared.
+    depends_on:
+      secrets-init:
+        condition: service_completed_successfully
 
     # Publish container port 8080 on your Mac's port 8090.
     ports:
       - "8090:8080"
+
+    # labshare (read-only): the ciphertext the vulnerable server published, so
+    # the portal serves it at /flag2.enc. ./shared: this player's secrets.
+    # ./levels + ./docs (read-only): rendered as HTML briefs in the portal.
+    # Only challenge.md and the how-to are served — never solution.md.
+    volumes:
+      - labshare:/share:ro
+      - ./shared:/labcfg:ro
+      - ./levels:/levels:ro
+      - ./docs:/docs:ro
 
     networks:
       - labnet
@@ -87,10 +130,11 @@ services:
       context: ./attacker
     platform: linux/amd64
 
+    # Wait for the target TLS server (and the portal) to be ready before the
+    # exploit runs. Not patched — it's an optional control the exploit never
+    # touches (see its `profiles: [control]`).
     depends_on:
       vulnerable:
-        condition: service_healthy
-      patched:
         condition: service_healthy
       webapp:
         condition: service_healthy
@@ -100,6 +144,10 @@ services:
 
     stdin_open: true
     tty: true
+
+volumes:
+  # Carries the encrypted level-2 flag from the vulnerable server to the webapp.
+  labshare:
 
 networks:
   labnet:

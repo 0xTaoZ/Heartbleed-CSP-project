@@ -41,6 +41,17 @@ RUN set -eux; \
 # ---- run stage: only the built OpenSSL, no build tools ----
 FROM debian:bullseye-slim
 
+# tcpdump records the level-4 victim TLS session into a pcap at boot. Bullseye is
+# EOL, so install from the archive mirror (same as the build stage).
+RUN set -eux; \
+    printf '%s\n' \
+      'deb http://archive.debian.org/debian bullseye main' \
+      'deb http://archive.debian.org/debian-security bullseye-security main' \
+      > /etc/apt/sources.list; \
+    apt-get -o Acquire::Check-Valid-Until=false update; \
+    apt-get install -y --no-install-recommends tcpdump; \
+    rm -rf /var/lib/apt/lists/*
+
 COPY --from=builder /opt/openssl-1.0.1f /opt/openssl-1.0.1f
 
 # Make every call use this (vulnerable) OpenSSL.

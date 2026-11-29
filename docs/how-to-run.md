@@ -8,21 +8,17 @@ Simple steps to build and run the three containers.
 - On an Apple Silicon Mac, colima must have Rosetta on (`vmType: vz`,
   `rosetta: true`) so the amd64 images can build.
 
-## 1. Make the secrets file (first time only)
+## 1. Secrets (automatic — nothing to do)
 
-The servers read fake secrets from `shared/secrets.env`. This file is not in
-git, so you make it once. Copy the example:
+The servers read fake secrets from `shared/secrets.env` (not in git). You do
+**not** need to create it: on the first `docker compose up`, the one-shot
+`secrets-init` service generates a unique set for you, so every player gets
+their own flags. It won't overwrite an existing file.
 
-```sh
-cp shared/secrets.env.example shared/secrets.env
-```
-
-Or make random values:
+To rotate your flags later, or make your own by hand:
 
 ```sh
-rand() { head -c "$1" /dev/urandom | od -An -tx1 | tr -d ' \n'; }
-printf 'LAB_USER=admin\nLAB_PASS=S3cr3t-%s\nLAB_TOKEN=%s\nLAB_FLAG=CTF_FLAG{%s}\n' \
-  "$(rand 4)" "$(rand 16)" "$(rand 8)" > shared/secrets.env
+scripts/gen-secrets.sh --force     # replace with a fresh random set
 ```
 
 ## 2. Build the images
@@ -46,6 +42,11 @@ Expected output:
 - `OpenSSL 1.0.1f 6 Jan 2014` (vulnerable)
 - `OpenSSL 1.0.1g 7 Apr 2014` (patched)
 
+> `patched` is an optional **control** (the Heartbleed fix — no level targets
+> it), gated behind a Compose profile so the default build skips its second
+> OpenSSL compile. The command above builds it on demand. To run it alongside
+> the lab: `docker compose --profile control up`.
+
 ## 4. Run the lab
 
 ```sh
@@ -53,8 +54,9 @@ docker compose up -d
 docker compose ps
 ```
 
-`vulnerable`, `patched`, and `webapp` should be `Up`. `attacker` runs the
-Heartbleed attack against `vulnerable` and then exits.
+`vulnerable` and `webapp` should be `Up` (`patched` starts only with
+`--profile control`). `attacker` runs the Heartbleed attack against
+`vulnerable` and then exits.
 
 ## 5. See the servers listening
 
@@ -73,10 +75,11 @@ docker compose down
 
 ## The CTF portal
 
-A login portal runs at `http://localhost:8090` (the `webapp` service). It checks
-logins against the same `LAB_USER` / `LAB_PASS` the vulnerable server keeps in
-memory. Intended path: leak those credentials from `vulnerable` with the
-Heartbleed attacker, then sign in to the portal to reveal the flag.
+The `webapp` service serves a landing site at `http://localhost:8090` with the
+level briefs and how-to; its login portal is at `http://localhost:8090/portal`.
+The portal checks logins against the same `LAB_USER` / `LAB_PASS` the vulnerable
+server keeps in memory. Intended path: leak those credentials from `vulnerable`
+with the Heartbleed attacker, then sign in at `/portal` to reveal the flag.
 
 ## Notes
 

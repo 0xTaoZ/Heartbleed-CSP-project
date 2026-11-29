@@ -12,6 +12,12 @@ if [ "$#" -gt 0 ]; then
   exec "$@"
 fi
 
+# Load this player's secrets (generated once by the `secrets-init` service).
+if [ -f /labcfg/secrets.env ]; then
+  # shellcheck disable=SC1091
+  . /labcfg/secrets.env
+fi
+
 # Same secrets as vulnerable/: they sit in memory, but 1.0.1g won't leak them.
 : "${LAB_USER:?LAB_USER not set}"
 : "${LAB_PASS:?LAB_PASS not set}"
