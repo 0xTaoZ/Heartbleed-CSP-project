@@ -16,7 +16,7 @@ class of vulnerability?
 ```
 heartbleed-csp/
 ├── README.md              # this file
-├── docker-compose.yml     # wires the three containers on one isolated network
+├── docker-compose.yml     # wires the lab containers on one Docker network
 ├── vulnerable/            # OpenSSL 1.0.1f + minimal TLS server (the bug is here)
 │   └── Dockerfile
 ├── patched/               # OpenSSL 1.0.1g + minimal TLS server (fixed)
@@ -29,9 +29,7 @@ heartbleed-csp/
 │   ├── README.md          # progression map (4 attack + several defense levels)
 │   ├── _template/         # copy this to add a level
 │   └── attack-01-credentials/
-├── detection/
-│   ├── asan/              # minimal C example built with AddressSanitizer
-│   └── fuzzing/           # simplified heartbeat parser + fuzzer
+├── detection/             # (planned) defense levels: AddressSanitizer + fuzzing
 ├── results/               # captured outputs, logs, screenshots
 └── report-notes/          # notes for the written report
 ```
@@ -76,9 +74,11 @@ Then run the tests (to be documented) and compare the vulnerable vs patched beha
 
 ## Safety / ethics
 
-All containers communicate only over an internal Docker network and expose nothing to the
-public internet. We never target real systems or real data: a harmless marker string is
-planted in the test server's memory to demonstrate the over-read.
+The lab runs on a Docker bridge network and deliberately publishes only the CTF portal on
+<http://localhost:8090>, so a player can sign in with the leaked credentials; the TLS servers
+are reachable only inside the lab network. We never target real systems or real data: every
+secret is fake and unique per player — lab-only credentials, a throwaway TLS key regenerated
+each boot, and marker flags — planted in the server's memory only to demonstrate the over-read.
 
 ## References
 

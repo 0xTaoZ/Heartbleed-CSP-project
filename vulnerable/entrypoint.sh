@@ -44,9 +44,15 @@ fi
 # private key can decrypt it. Recovering the key == decrypting the flag.
 mkdir -p "$SHARE"
 "$OPENSSL" x509 -in "$CERT" -pubkey -noout > "$PUB" 2>/dev/null
-printf '%s' "$LAB_FLAG_L2" \
-  | "$OPENSSL" pkeyutl -encrypt -pubin -inkey "$PUB" -out "$ENC" 2>/dev/null
-echo "[*] Level-2 flag encrypted to this server's public key -> $ENC (served at /flag2.enc)"
+if printf '%s' "$LAB_FLAG_L2" \
+  | "$OPENSSL" pkeyutl -encrypt -pubin -inkey "$PUB" -out "$ENC" 2>/dev/null; then
+  echo "[*] Level-2 flag encrypted to this server's public key -> $ENC (served at /flag2.enc)"
+else
+  # Don't let a failed encrypt abort boot (set -e): levels 1 and 3 must still
+  # work, and the portal serves 404 for /flag2.enc until the ciphertext exists.
+  # RSA-2048 PKCS#1 can only wrap ~245 bytes, so an over-long LAB_FLAG_L2 lands here.
+  echo "[!] WARNING: could not encrypt LAB_FLAG_L2 (keep it under ~245 bytes); level 2 ciphertext not published." >&2
+fi
 
 # Level 4: record a victim TLS session that carries the flag, so a player who
 # leaks the private key (level 2) can decrypt the capture and recover it. A

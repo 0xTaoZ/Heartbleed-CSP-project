@@ -441,7 +441,7 @@ class WebHandler(BaseHTTPRequestHandler):
       self.send_header("Location", "/dashboard")
       self.send_header(
           "Set-Cookie",
-          f"session={session_id}; Path=/; HttpOnly; X-Session-Token={FLAG}",
+          f"session={session_id}; Path=/; HttpOnly",
       )
       self.end_headers()
     else:
