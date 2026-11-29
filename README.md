@@ -68,7 +68,7 @@ Solved levels are remembered locally (in the gitignored `.ctf_progress`), so
 `levels` and `progress` track your running score out of 1000.
 
 Level 1 (`attack-01`): leak the portal's login credentials from the vulnerable
-TLS server with Heartbleed, then sign in at <http://localhost:8090> to reveal the
+TLS server with Heartbleed, then sign in at <http://localhost:8090/portal> to reveal the
 flag. See [`levels/README.md`](levels/README.md) for the full progression and how
 to add new levels.
 

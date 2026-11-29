@@ -75,10 +75,11 @@ docker compose down
 
 ## The CTF portal
 
-A login portal runs at `http://localhost:8090` (the `webapp` service). It checks
-logins against the same `LAB_USER` / `LAB_PASS` the vulnerable server keeps in
-memory. Intended path: leak those credentials from `vulnerable` with the
-Heartbleed attacker, then sign in to the portal to reveal the flag.
+The `webapp` service serves a landing site at `http://localhost:8090` with the
+level briefs and how-to; its login portal is at `http://localhost:8090/portal`.
+The portal checks logins against the same `LAB_USER` / `LAB_PASS` the vulnerable
+server keeps in memory. Intended path: leak those credentials from `vulnerable`
+with the Heartbleed attacker, then sign in at `/portal` to reveal the flag.
 
 ## Notes
 

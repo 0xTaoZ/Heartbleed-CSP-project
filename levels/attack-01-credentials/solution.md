@@ -14,7 +14,7 @@
    - reads back up to ~64 KB of server memory and prints it as a raw
      hex + ASCII dump (no extraction — the player analyses it).
 4. Player spots `user=<LAB_USER>&pass=<LAB_PASS>` in the ASCII column of the
-   dump, signs in at <http://localhost:8090>, and the dashboard renders
+   dump, signs in at <http://localhost:8090/portal>, and the dashboard renders
    `LAB_FLAG`. The credentials are not in every over-read, so this usually
    takes a few runs — that models real Heartbleed heap analysis.
 

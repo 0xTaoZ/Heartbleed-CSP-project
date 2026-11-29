@@ -74,6 +74,7 @@ def page(title, content):
     .nav {{ background: #1864ab; padding: 0.75rem 1rem; }}
     .nav a {{ color: #fff; margin-right: 1.25rem; text-decoration: none; font-weight: bold; }}
     .nav a:hover {{ text-decoration: underline; }}
+    .nav .brand {{ font-size: 1.05rem; margin-right: 1.75rem; }}
     main {{ background: white; border-radius: 8px; box-shadow: 0 3px 15px rgba(0,0,0,0.12); margin: 3rem auto; max-width: 520px; padding: 2rem; }}
     label {{ display: block; font-weight: bold; margin-top: 1rem; }}
     input {{ box-sizing: border-box; margin-top: 0.4rem; padding: 0.7rem; width: 100%; }}
@@ -173,12 +174,40 @@ def challenge_path_for(level_id):
 
 NAV = (
     '<nav class="nav">'
+    '<a class="brand" href="/">Heartbleed CTF</a>'
     '<a href="/guide">How to run</a>'
     '<a href="/play">Challenges</a>'
     '<a href="/map">Progression</a>'
-    '<a href="/">Portal</a>'
+    '<a href="/portal">Portal</a>'
     "</nav>"
 )
+
+
+def home_page():
+  body = (
+      "<h1>Welcome to the Heartbleed CTF</h1>"
+      "<p>A hands-on lab built around <b>CVE-2014-0160</b> (Heartbleed). You "
+      "exploit a deliberately vulnerable OpenSSL 1.0.1f server to read secrets "
+      "straight out of its memory — login credentials, the TLS private key, "
+      "and a live session token — escalating across four levels.</p>"
+      "<h2>Get started</h2>"
+      "<ol>"
+      "<li>Start the lab: <code>docker compose up --build -d</code> "
+      "(your flags are generated automatically).</li>"
+      '<li>Open the <a href="/play">challenges</a> and play from your terminal.</li>'
+      "<li>Grade a flag: "
+      "<code>./ctf.sh submit &lt;level-id&gt; '&lt;flag&gt;'</code>.</li>"
+      "</ol>"
+      "<h2>Find your way around</h2>"
+      "<ul>"
+      '<li><a href="/play">Challenges</a> — the four levels and their briefs.</li>'
+      '<li><a href="/guide">How to run</a> — setup and prerequisites.</li>'
+      '<li><a href="/map">Progression</a> — how the levels build on each other.</li>'
+      '<li><a href="/portal">Portal</a> — the Secure Corp employee portal; '
+      "your level-1 and level-3 targets live here.</li>"
+      "</ul>"
+  )
+  return doc_page("Heartbleed CTF", body)
 
 
 def doc_page(title, body_html):
@@ -193,6 +222,7 @@ def doc_page(title, body_html):
     .nav {{ background: #1864ab; padding: 0.75rem 1rem; }}
     .nav a {{ color: #fff; margin-right: 1.25rem; text-decoration: none; font-weight: bold; }}
     .nav a:hover {{ text-decoration: underline; }}
+    .nav .brand {{ font-size: 1.05rem; margin-right: 1.75rem; }}
     main {{ background: white; border-radius: 8px; box-shadow: 0 3px 15px rgba(0,0,0,0.12); margin: 1.5rem auto; max-width: 820px; padding: 1.5rem 2rem 2.5rem; }}
     h1, h2, h3 {{ line-height: 1.25; }}
     h2 {{ border-bottom: 1px solid #e9ecef; padding-bottom: 0.3rem; margin-top: 2rem; }}
@@ -283,6 +313,8 @@ class WebHandler(BaseHTTPRequestHandler):
 
   def do_GET(self):
     if self.path == "/":
+      self.send_html(home_page())
+    elif self.path == "/portal":
       self.send_html(login_page())
     elif self.path == "/health":
       self.send_html("ok", status=200)
@@ -353,7 +385,7 @@ class WebHandler(BaseHTTPRequestHandler):
       if "session" in cookies and cookies["session"].value in ACTIVE_SESSIONS:
         del ACTIVE_SESSIONS[cookies["session"].value]
       self.send_response(303)
-      self.send_header("Location", "/")
+      self.send_header("Location", "/portal")
       self.send_header(
           "Set-Cookie", "session=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT"
       )

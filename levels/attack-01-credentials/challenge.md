@@ -32,7 +32,7 @@ docker compose run --rm attacker python3 heartbleedExploit.py vulnerable
 #    you get a raw hex + ASCII dump; scan the ASCII column for user=.../pass=...
 #    run it a few times — the credentials aren't in every over-read
 
-# 2. sign in at http://localhost:8090 with the leaked username + password
+# 2. sign in at http://localhost:8090/portal with the leaked username + password
 #    the dashboard prints the flag
 ```
 
