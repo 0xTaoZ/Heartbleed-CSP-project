@@ -38,11 +38,11 @@ Real flags never live in git. `level.env` only names the variable
 | id | objective | status |
 |----|-----------|--------|
 | `defense-01` | Swap in **patched** OpenSSL 1.0.1g and show the leak is gone | **ready** |
-| `defense-02` | **Detect** the bug at build time (AddressSanitizer on the heartbeat parser) | planned |
-| `defense-03` | **Fuzz** the heartbeat parser to find the over-read automatically | planned |
+| `defense-02` | **Detect** the bug at build time (AddressSanitizer on the heartbeat parser) | **ready** |
+| `defense-03` | **Fuzz** the heartbeat parser to find the over-read automatically | **ready** |
 
 The attack levels escalate the *value* of what Heartbleed leaks (credentials →
 key → live session → decrypting captured traffic with the stolen key); the
-defense levels walk from "patch it" to "catch it automatically". defense-01 is
-ready; defense-02 and defense-03 are still placeholders — lock them in as the
-lab grows.
+defense levels walk from "patch it" to "catch it automatically": patch it
+(defense-01), catch it at build time with AddressSanitizer (defense-02), and
+find it automatically by fuzzing (defense-03). All three are ready.
