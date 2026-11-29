@@ -53,6 +53,7 @@ tmp="$OUT.tmp.$$"
   printf 'LAB_FLAG_L2=CTF_FLAG{privkey-%s}\n' "$(rand 6)"
   printf 'LAB_FLAG_L3=CTF_FLAG{session-%s}\n' "$(rand 6)"
   printf 'LAB_FLAG_L4=CTF_FLAG{decrypt-%s}\n' "$(rand 6)"
+  printf 'LAB_FLAG_D1=CTF_FLAG{patched-%s}\n' "$(rand 6)"
 } > "$tmp"
 mv "$tmp" "$OUT"
 

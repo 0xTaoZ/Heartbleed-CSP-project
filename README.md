@@ -29,7 +29,8 @@ heartbleed-csp/
 │   ├── README.md          # progression map (4 attack + several defense levels)
 │   ├── _template/         # copy this to add a level
 │   └── attack-01-credentials/
-├── detection/             # (planned) defense levels: AddressSanitizer + fuzzing
+├── detection/             # defense levels: defense-01 patch-swap check (asan + fuzzing planned)
+│   └── defense-01-patch/
 ├── results/               # captured outputs, logs, screenshots
 └── report-notes/          # notes for the written report
 ```
