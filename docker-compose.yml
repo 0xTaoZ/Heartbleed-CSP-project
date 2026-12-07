@@ -23,8 +23,8 @@ services:
       secrets-init:
         condition: service_completed_successfully
 
-    # labshare: the entrypoint encrypts the level-2 flag to this server's public
-    # key and writes the ciphertext here; the webapp mounts it to publish it.
+    # labshare: the entrypoint writes the level-3 ciphertext (flag3.enc) and the
+    # level-4 capture (flag4.pcap) here; the webapp mounts them to publish them.
     # ./shared (read-only) carries this player's generated secrets.
     volumes:
       - labshare:/share
@@ -97,8 +97,8 @@ services:
     ports:
       - "8090:8080"
 
-    # labshare (read-only): the ciphertext the vulnerable server published, so
-    # the portal serves it at /flag2.enc. ./shared: this player's secrets.
+    # labshare (read-only): the artifacts the vulnerable server published, so the
+    # portal serves them at /flag3.enc and /flag4.pcap. ./shared: this player's secrets.
     # ./levels + ./docs (read-only): rendered as HTML briefs in the portal.
     # Only challenge.md and the how-to are served — never solution.md.
     volumes:
@@ -146,7 +146,8 @@ services:
     tty: true
 
 volumes:
-  # Carries the encrypted level-2 flag from the vulnerable server to the webapp.
+  # Carries the level-3 ciphertext and level-4 capture from the vulnerable
+  # server to the webapp.
   labshare:
 
 networks:

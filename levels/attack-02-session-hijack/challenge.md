@@ -1,6 +1,6 @@
-# Level 3 — Hijack a live session token from the heap
+# Level 2 — Hijack a live session token from the heap
 
-**Category:** attack · **Points:** 300 · **Target:** `vulnerable` (OpenSSL 1.0.1f, port 4433)
+**Category:** attack · **Points:** 200 · **Target:** `vulnerable` (OpenSSL 1.0.1f, port 4433)
 
 ## Scenario
 In level 1 you stole an employee's **password**. But Secure Corp's senior
@@ -20,7 +20,7 @@ their second factor**. The flag is on the hijacked dashboard.
 ## What you're given
 - `vulnerable` — OpenSSL 1.0.1f TLS server on `vulnerable:4433`. It keeps
   replaying the victim's session token into its own heap, so it's sitting in
-  memory waiting to leak (alongside the level-1/2 material).
+  memory waiting to leak (alongside the other planted material).
 - `attacker` — the same Heartbleed client as before:
   `attacker/heartbleedExploit.py`. It prints the raw over-read as a hex + ASCII
   dump and extracts nothing for you.
@@ -47,5 +47,5 @@ curl -s http://localhost:8090/dashboard -H 'Cookie: session=<leaked-token>'
 
 ## Submitting
 ```bash
-./ctf.sh submit attack-03 'CTF_FLAG{...}'
+./ctf.sh submit attack-02 'CTF_FLAG{...}'
 ```
