@@ -14,8 +14,11 @@
    already signed in. There is no form password that authenticates the CFO, so
    the login form cannot produce this session; only the stolen token can.
 4. Attacker runs `python3 heartbleedExploit.py vulnerable` and finds
-   `session=<LAB_TOKEN>` (32 hex chars) in the ASCII column of the over-read.
+   `session=<...>` (32 hex chars) in the ASCII column of the over-read.
    As with level 1, it isn't in every dump, so this usually takes a few runs.
+   The seeder plants **three** `session=` values — the real `LAB_TOKEN` plus two
+   per-boot random decoys (`DSESS1`/`DSESS2`), at a random slot each request — so
+   the player sees several identical-looking candidates and must test them.
 5. Player replays the token with no login:
    ```bash
    curl -s http://localhost:8090/dashboard -H 'Cookie: session=<LAB_TOKEN>'
@@ -45,6 +48,10 @@ session rather than logging in.
 ## Notes for the instructor
 - The only wiring specific to this level is the webapp pre-seed; the entrypoint
   plants `session=<LAB_TOKEN>` as one field of the shared seeder request.
+- Grading is unaffected by the decoys: only `LAB_TOKEN` exists in
+  `ACTIVE_SESSIONS`, so decoy cookies get 401 and self-correct. The real token is
+  planted in every request, so reliability is unchanged — the decoys only add the
+  judgment step of "which of these is live".
 - The token here is **static** (does not rotate), so it is always replayable once
   leaked. A harder variant could rotate the victim token periodically (webapp
   writes the current token to the shared `labshare` volume; the entrypoint plants

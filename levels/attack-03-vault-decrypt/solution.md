@@ -15,7 +15,11 @@
    `vault=<LAB_VAULT>` field of the seeder request, so Heartbleed can leak it;
    the flag `LAB_FLAG_L3` itself is only ever present as ciphertext.
 2. Attacker runs `python3 heartbleedExploit.py vulnerable` and reads
-   `vault=<LAB_VAULT>` out of the ASCII column (a few runs, as usual).
+   `vault=<...>` out of the ASCII column (a few runs, as usual). The seeder
+   plants **three** `vault=` values — the real `LAB_VAULT` plus two per-boot
+   random decoys (`DVAULT1`/`DVAULT2`), at a random slot each request — so the
+   player must try each against `flag3.enc`. Only `LAB_VAULT` decrypts it; a wrong
+   passphrase yields a "bad decrypt" error or garbage, so decoys self-correct.
 3. Player downloads the ciphertext **to a file**:
    ```bash
    curl -s http://localhost:8090/flag3.enc -o flag3.enc
