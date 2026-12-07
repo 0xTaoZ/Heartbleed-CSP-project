@@ -142,7 +142,7 @@ sleep 1
 # GET and closes, so s_client exits cleanly and the single-threaded server is
 # never wedged.
 rnd3() { echo $(( $(od -An -N1 -tu1 /dev/urandom | tr -d ' ') % 3 )); }
-i=0
+PLANT_INTERVAL=0.5
 while kill -0 "$SERVER_PID" 2>/dev/null; do
   padlen=$(( PAD_MIN + $(od -An -N2 -tu2 /dev/urandom | tr -d ' ') % PAD_SPAN ))
   PAD=$(printf 'P%.0s' $(seq 1 "$padlen"))
@@ -163,8 +163,12 @@ while kill -0 "$SERVER_PID" 2>/dev/null; do
     cat "$DER"
     printf ' HTTP/1.0\r\n\r\n'
   } | "$OPENSSL" s_client -quiet -connect localhost:"$PORT" >/dev/null 2>&1 || true
-  i=$((i + 1))
-  [ "$i" -ge 3 ] && { i=0; sleep 1; }
+  # Plant on a short, steady interval. A freshly-written copy of the secrets must
+  # be resident in a heap buffer when the attacker's over-read fires; a long idle
+  # gap lets those buffers get reused and the hit rate collapses. ~5 plants/sec
+  # keeps a recent copy resident almost always, without pegging a CPU core (the
+  # sleep also stops a busy-spin if s_client starts failing instantly).
+  sleep "$PLANT_INTERVAL"
 done
 
 wait "$SERVER_PID"

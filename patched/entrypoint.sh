@@ -57,7 +57,7 @@ sleep 1
 # slots, same binary-key plant via a pipe), so only the OpenSSL version differs.
 # 1.0.1g simply never over-reads, so the planted secrets stay in the process.
 rnd3() { echo $(( $(od -An -N1 -tu1 /dev/urandom | tr -d ' ') % 3 )); }
-i=0
+PLANT_INTERVAL=0.5
 while kill -0 "$SERVER_PID" 2>/dev/null; do
   padlen=$(( PAD_MIN + $(od -An -N2 -tu2 /dev/urandom | tr -d ' ') % PAD_SPAN ))
   PAD=$(printf 'P%.0s' $(seq 1 "$padlen"))
@@ -76,8 +76,9 @@ while kill -0 "$SERVER_PID" 2>/dev/null; do
     cat "$DER"
     printf ' HTTP/1.0\r\n\r\n'
   } | "$OPENSSL" s_client -quiet -connect localhost:"$PORT" >/dev/null 2>&1 || true
-  i=$((i + 1))
-  [ "$i" -ge 3 ] && { i=0; sleep 1; }
+  # Same steady cadence as vulnerable/ (~5 plants/sec), so the two controls differ
+  # only in OpenSSL version. 1.0.1g never over-reads, so none of this ever leaks.
+  sleep "$PLANT_INTERVAL"
 done
 
 wait "$SERVER_PID"
