@@ -15,7 +15,11 @@ set -eu
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 SECRETS="$ROOT/shared/secrets.env"
-MARKER='keypem='          # a planted field that only a real over-read exposes
+MARKER='session='         # a planted field that only a real over-read exposes.
+                          # session= is used (not keypem=) because it is planted
+                          # by the seeder today AND survives the planned switch to
+                          # leaking the private key as raw binary (field k=), where
+                          # the ASCII keypem= field no longer exists.
 FLAG_VAR=LAB_FLAG_D1
 
 cd "$ROOT"
