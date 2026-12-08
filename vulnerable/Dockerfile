@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 
 # vulnerable: OpenSSL 1.0.1f, the Heartbleed bug (CVE-2014-0160) is left in on purpose.
-# Lab only, internal network, amd64 (Rosetta on Apple Silicon).
+# Lab only, internal network. Builds natively on both amd64 and arm64
+# (OpenSSL 1.0.1f ./config falls back to linux-generic32 on aarch64) — no Rosetta needed.
 
 # ---- build stage: compile OpenSSL from source ----
 FROM debian:bullseye-slim AS builder

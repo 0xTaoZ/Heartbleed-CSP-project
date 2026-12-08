@@ -14,7 +14,6 @@ services:
   vulnerable:
     build:
       context: ./vulnerable
-    platform: linux/amd64
 
     # Wait for secrets-init to produce shared/secrets.env, then read it at
     # runtime (the entrypoint sources /labcfg/secrets.env). No env_file, so the
@@ -49,7 +48,6 @@ services:
   patched:
     build:
       context: ./patched
-    platform: linux/amd64
 
     # The patched server is the CONTROL (shows 1.0.1g doesn't leak); no level
     # targets it. It's gated behind a profile so the default `docker compose up`
@@ -128,7 +126,6 @@ services:
   attacker:
     build:
       context: ./attacker
-    platform: linux/amd64
 
     # Wait for the target TLS server (and the portal) to be ready before the
     # exploit runs. Not patched — it's an optional control the exploit never
