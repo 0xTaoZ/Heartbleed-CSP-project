@@ -26,7 +26,7 @@ heartbleed-csp/
 ├── webapp/                # Secure Corp login portal (the CTF objective)
 ├── ctf.sh                 # CTF game controller (list levels, briefs, grade flags)
 ├── levels/                # one self-contained folder per CTF level
-│   ├── README.md          # progression map (4 attack + several defense levels)
+│   ├── README.md          # progression map (3 core + 1 bonus attack, 3 defense)
 │   ├── _template/         # copy this to add a level
 │   └── attack-01-credentials/
 ├── detection/             # defense levels: patch-swap, AddressSanitizer, fuzzing

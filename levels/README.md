@@ -26,13 +26,18 @@ Real flags never live in git. `level.env` only names the variable
 
 ## Progression
 
-### Attack (4 levels)
+### Attack (3 core + 1 bonus)
 | # | id | objective | leaks from | status |
 |---|----|-----------|-----------|--------|
 | 1 | `attack-01` | Leak portal **login credentials**, sign in, read the flag | `vulnerable` heap | **ready** |
 | 2 | `attack-02` | Hijack a victim's live **session token**, replay it to the dashboard (no login) | `vulnerable` heap | **ready** |
 | 3 | `attack-03` | Leak a **vault passphrase**, decrypt the portal's published ciphertext | `vulnerable` heap | **ready** |
-| 4 | `attack-04` | Carve the **binary private key**, decrypt a captured victim TLS session | `vulnerable` heap + pcap | **ready** |
+| 4 | `attack-04` | Carve the **binary private key**, decrypt a captured victim TLS session | `vulnerable` heap + pcap | **ready · bonus** |
+
+> **`attack-04` is a bonus (extra-credit) level.** It's the hardest attack
+> (binary DER carve + packet decryption) and is excluded from the required path
+> so the core lab fits a ~1–2h novice benchmark. `ctf.sh` scores it on a separate
+> "+points" line and the core-complete banner fires without it.
 
 ### Defense (several levels)
 | id | objective | status |

@@ -1,6 +1,12 @@
-# Level 4 — Carve the binary private key and decrypt a captured session
+# Level 4 (Bonus) — Carve the binary private key and decrypt a captured session
 
-**Category:** attack · **Points:** 400 · **Target:** `vulnerable` (OpenSSL 1.0.1f, port 4433)
+**Category:** attack · **Points:** 400 (bonus / extra credit) · **Target:** `vulnerable` (OpenSSL 1.0.1f, port 4433)
+
+> **This is a bonus level.** You do **not** need it to complete the lab — the
+> core levels (1–3 attack, 1–3 defense) stand on their own, and the
+> "all core levels solved" banner fires without this one. It's the hardest
+> attack: you carve a key out of **raw binary** heap memory and decrypt a packet
+> capture. Attempt it for extra credit once the core path is done.
 
 ## Scenario
 The crown jewel is the server's **TLS private key**. This time it isn't sitting
