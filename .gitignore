@@ -44,3 +44,5 @@ Thumbs.db
 
 # Logs (keep curated results in results/, ignore raw noise)
 *.log
+.e2e-work/
+e2e-result.env
