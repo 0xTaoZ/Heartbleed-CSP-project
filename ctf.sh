@@ -28,6 +28,7 @@ load_level() {
   # defaults so a sparse manifest still works
   LEVEL_ID=''; LEVEL_TITLE=''; LEVEL_CATEGORY=''; LEVEL_NUMBER=''
   LEVEL_POINTS=''; LEVEL_TARGET=''; LEVEL_FLAG_VAR=''; LEVEL_STATUS='planned'
+  LEVEL_BONUS=0   # bonus/extra-credit levels score separately and don't gate "complete"
   # shellcheck disable=SC1090
   . "$_dir/level.env"
 }
@@ -54,28 +55,56 @@ level_ids() {
   done | tr '\n' ' '
 }
 
-# Echo the first playable, unsolved level id (in order), or nothing.
+# Echo the first playable, unsolved *core* level id (in order), or nothing.
+# Bonus levels are skipped so the guided path ends at the last required level.
 next_unsolved() {
   for _id in $(level_ids); do
     load_level "$_id" || continue
     [ "$LEVEL_STATUS" = ready ] || continue
+    [ "${LEVEL_BONUS:-0}" = 1 ] && continue
     if ! is_solved "$LEVEL_ID"; then printf '%s' "$LEVEL_ID"; return 0; fi
   done
   return 0
 }
 
-# "Solved X/Y levels · P/T points" plus a banner once everything's done.
+# Echo the first playable, unsolved *bonus* level id (in order), or nothing.
+next_bonus() {
+  for _id in $(level_ids); do
+    load_level "$_id" || continue
+    [ "$LEVEL_STATUS" = ready ] || continue
+    [ "${LEVEL_BONUS:-0}" = 1 ] || continue
+    if ! is_solved "$LEVEL_ID"; then printf '%s' "$LEVEL_ID"; return 0; fi
+  done
+  return 0
+}
+
+# "Solved X/Y levels · P/T points", a separate bonus line, and a banner once the
+# core (non-bonus) levels are all done. Bonus levels are extra credit: they score
+# on their own line (+P) and do not gate the core-complete banner.
 scoreboard() {
-  _sc=0; _tc=0; _sp=0; _tp=0
+  _sc=0; _tc=0; _sp=0; _tp=0      # core: solved/total count, solved/total points
+  _bsc=0; _btc=0; _bsp=0; _btp=0  # bonus: same, tallied separately
   for _id in $(level_ids); do
     load_level "$_id"
     [ "$LEVEL_STATUS" = ready ] || continue
-    _tc=$((_tc + 1)); _tp=$((_tp + ${LEVEL_POINTS:-0}))
-    if is_solved "$LEVEL_ID"; then _sc=$((_sc + 1)); _sp=$((_sp + ${LEVEL_POINTS:-0})); fi
+    if [ "${LEVEL_BONUS:-0}" = 1 ]; then
+      _btc=$((_btc + 1)); _btp=$((_btp + ${LEVEL_POINTS:-0}))
+      if is_solved "$LEVEL_ID"; then _bsc=$((_bsc + 1)); _bsp=$((_bsp + ${LEVEL_POINTS:-0})); fi
+    else
+      _tc=$((_tc + 1)); _tp=$((_tp + ${LEVEL_POINTS:-0}))
+      if is_solved "$LEVEL_ID"; then _sc=$((_sc + 1)); _sp=$((_sp + ${LEVEL_POINTS:-0})); fi
+    fi
   done
   printf '%sSolved %d/%d levels · %d/%d points%s\n' "$c_bold" "$_sc" "$_tc" "$_sp" "$_tp" "$c_reset"
+  if [ "$_btc" -gt 0 ]; then
+    printf '%sBonus  %d/%d levels · +%d/%d points (extra credit)%s\n' \
+      "$c_dim" "$_bsc" "$_btc" "$_bsp" "$_btp" "$c_reset"
+  fi
   if [ "$_tc" -gt 0 ] && [ "$_sc" -eq "$_tc" ]; then
-    printf '%s*** All levels solved — nice work! ***%s\n' "$c_green" "$c_reset"
+    printf '%s*** All core levels solved — nice work! ***%s\n' "$c_green" "$c_reset"
+    if [ "$_btc" -gt 0 ] && [ "$_bsc" -eq "$_btc" ]; then
+      printf '%s*** ...and the bonus too — flawless run. ***%s\n' "$c_green" "$c_reset"
+    fi
   fi
   return 0
 }
@@ -87,6 +116,7 @@ cmd_levels() {
     case "$d" in */_template/) continue ;; esac
     ( load_level "$(basename "$d")"
       if is_solved "$LEVEL_ID"; then col=$c_green; st="solved"
+      elif [ "$LEVEL_STATUS" = ready ] && [ "${LEVEL_BONUS:-0}" = 1 ]; then col=$c_bold; st="bonus"
       elif [ "$LEVEL_STATUS" = ready ]; then col=$c_bold; st="open"
       else col=$c_dim; st="planned"; fi
       printf '%-11s %-3s %-9s %s%-8s%s %s\n' \
@@ -102,7 +132,13 @@ cmd_progress() {
   _next=$(next_unsolved)
   if [ -n "$_next" ]; then
     printf 'Next up: %s./ctf.sh brief %s%s\n' "$c_bold" "$_next" "$c_reset"
+  else
+    _bnext=$(next_bonus)
+    if [ -n "$_bnext" ]; then
+      printf 'Bonus available: %s./ctf.sh brief %s%s\n' "$c_bold" "$_bnext" "$c_reset"
+    fi
   fi
+  return 0
 }
 
 cmd_brief()    { load_level "${1:?usage: ctf.sh brief <level-id>}";    cat "$LEVEL_DIR/challenge.md"; }
@@ -116,12 +152,22 @@ cmd_submit() {
   [ -n "$want" ] || die "No flag configured. Create $SECRETS with $LEVEL_FLAG_VAR set (see shared/secrets.env.example)."
   if [ "$guess" = "$want" ]; then
     mark_solved "$LEVEL_ID"
-    printf '%s[+] Correct — %s solved! +%s points%s\n' "$c_green" "$LEVEL_ID" "${LEVEL_POINTS:-0}" "$c_reset"
+    if [ "${LEVEL_BONUS:-0}" = 1 ]; then
+      printf '%s[+] Correct — %s (bonus) solved! +%s bonus points%s\n' "$c_green" "$LEVEL_ID" "${LEVEL_POINTS:-0}" "$c_reset"
+    else
+      printf '%s[+] Correct — %s solved! +%s points%s\n' "$c_green" "$LEVEL_ID" "${LEVEL_POINTS:-0}" "$c_reset"
+    fi
     _next=$(next_unsolved)
     if [ -n "$_next" ]; then
       printf 'Next up: %s./ctf.sh brief %s%s\n' "$c_bold" "$_next" "$c_reset"
     else
-      printf '%s*** That was the last one — all levels solved! ***%s\n' "$c_green" "$c_reset"
+      _bnext=$(next_bonus)
+      if [ -n "$_bnext" ]; then
+        printf '%s*** All core levels solved! ***%s Bonus available: %s./ctf.sh brief %s%s\n' \
+          "$c_green" "$c_reset" "$c_bold" "$_bnext" "$c_reset"
+      else
+        printf '%s*** That was the last one — every level solved! ***%s\n' "$c_green" "$c_reset"
+      fi
     fi
     echo; scoreboard
   else

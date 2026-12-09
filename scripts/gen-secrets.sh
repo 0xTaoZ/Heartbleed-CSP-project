@@ -2,10 +2,10 @@
 # gen-secrets.sh — generate a unique shared/secrets.env for this player.
 #
 # Every player should run this once so their lab has its own credentials,
-# session token, and flags. The flags are random, so no two players share a
-# flag value (each solve is unique to that player's instance). The TLS private
-# key for level 2 is already regenerated on every container boot by the
-# vulnerable server, so it needs nothing here.
+# session token, vault passphrase, and flags. The flags are random, so no two
+# players share a flag value (each solve is unique to that player's instance).
+# The TLS private key for level 4 is already regenerated on every container boot
+# by the vulnerable server, so it needs nothing here.
 #
 # By design this does NOT hide the secrets from you: secrets.env lives on your
 # own machine and you can read it. The lab is an honour-system learning
@@ -49,9 +49,10 @@ tmp="$OUT.tmp.$$"
   printf 'LAB_USER=admin\n'
   printf 'LAB_PASS=S3cr3t-%s\n'        "$(rand 4)"
   printf 'LAB_TOKEN=%s\n'              "$(rand 16)"
+  printf 'LAB_VAULT=vault-%s\n'        "$(rand 8)"
   printf 'LAB_FLAG=CTF_FLAG{creds-%s}\n'     "$(rand 6)"
-  printf 'LAB_FLAG_L2=CTF_FLAG{privkey-%s}\n' "$(rand 6)"
-  printf 'LAB_FLAG_L3=CTF_FLAG{session-%s}\n' "$(rand 6)"
+  printf 'LAB_FLAG_L2=CTF_FLAG{session-%s}\n' "$(rand 6)"
+  printf 'LAB_FLAG_L3=CTF_FLAG{vault-%s}\n'   "$(rand 6)"
   printf 'LAB_FLAG_L4=CTF_FLAG{decrypt-%s}\n' "$(rand 6)"
   printf 'LAB_FLAG_D1=CTF_FLAG{patched-%s}\n' "$(rand 6)"
   printf 'LAB_FLAG_D2=CTF_FLAG{asan-%s}\n'    "$(rand 6)"

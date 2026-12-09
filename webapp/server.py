@@ -44,22 +44,22 @@ DEMO_USER = os.environ.get("LAB_USER", "Hello")
 DEMO_PASSWORD = os.environ.get("LAB_PASS", "World")
 FLAG = os.environ.get("LAB_FLAG", "CTF_FLAG{replace-with-random}")
 
-# Level 3 (session hijacking). LAB_TOKEN is the session id of a victim who is
-# already signed in; LAB_FLAG_L3 is what their dashboard shows. The vulnerable
+# Level 2 (session hijacking). LAB_TOKEN is the session id of a victim who is
+# already signed in; LAB_FLAG_L2 is what their dashboard shows. The vulnerable
 # TLS server keeps LAB_TOKEN resident in its heap, so a Heartbleed over-read
 # leaks this live session. The victim is a DIFFERENT account from the level-1
 # login (and has no accepted form password here), so the only way to become them
 # is to steal and replay the token — no credentials, no login form, past any 2FA.
 VICTIM_TOKEN = os.environ.get("LAB_TOKEN")
 VICTIM_USER = "cfo@securecorp.lab"
-FLAG_L3 = os.environ.get("LAB_FLAG_L3", "CTF_FLAG{session-replace-me}")
+FLAG_L2 = os.environ.get("LAB_FLAG_L2", "CTF_FLAG{session-replace-me}")
 
 # In-memory storage simulating active server sessions on the heap
 ACTIVE_SESSIONS = {}
 
 # Pre-seed the victim's live session so it exists before the player ever logs in.
 if VICTIM_TOKEN:
-  ACTIVE_SESSIONS[VICTIM_TOKEN] = {"user": VICTIM_USER, "flag": FLAG_L3}
+  ACTIVE_SESSIONS[VICTIM_TOKEN] = {"user": VICTIM_USER, "flag": FLAG_L2}
 
 
 def page(title, content):
@@ -188,8 +188,9 @@ def home_page():
       "<h1>Welcome to the Heartbleed CTF</h1>"
       "<p>A hands-on lab built around <b>CVE-2014-0160</b> (Heartbleed). You "
       "exploit a deliberately vulnerable OpenSSL 1.0.1f server to read secrets "
-      "straight out of its memory — login credentials, the TLS private key, "
-      "and a live session token — escalating across four levels.</p>"
+      "straight out of its memory — login credentials, a live session token, a "
+      "vault passphrase, and the TLS private key — escalating across four "
+      "levels.</p>"
       "<h2>Get started</h2>"
       "<ol>"
       "<li>Start the lab: <code>docker compose up --build -d</code> "
@@ -204,7 +205,7 @@ def home_page():
       '<li><a href="/guide">How to run</a> — setup and prerequisites.</li>'
       '<li><a href="/map">Progression</a> — how the levels build on each other.</li>'
       '<li><a href="/portal">Portal</a> — the Secure Corp employee portal; '
-      "your level-1 and level-3 targets live here.</li>"
+      "your level-1 and level-2 targets live here.</li>"
       "</ul>"
   )
   return doc_page("Heartbleed CTF", body)
@@ -318,19 +319,19 @@ class WebHandler(BaseHTTPRequestHandler):
       self.send_html(login_page())
     elif self.path == "/health":
       self.send_html("ok", status=200)
-    elif self.path == "/flag2.enc":
-      # Level 2: the portal publishes the level-2 flag encrypted to the
-      # vulnerable server's public key. Anyone can download this ciphertext;
-      # only the (Heartbleed-leaked) private key can decrypt it.
+    elif self.path == "/flag3.enc":
+      # Level 3: the portal publishes the level-3 flag encrypted with the vault
+      # passphrase (AES-256-CBC). Anyone can download this ciphertext; only the
+      # (Heartbleed-leaked) passphrase decrypts it.
       try:
-        with open("/share/flag2.enc", "rb") as f:
+        with open("/share/flag3.enc", "rb") as f:
           blob = f.read()
       except OSError:
-        self.send_error(404, "level-2 ciphertext not published yet")
+        self.send_error(404, "level-3 ciphertext not published yet")
         return
       self.send_response(200)
       self.send_header("Content-Type", "application/octet-stream")
-      self.send_header("Content-Disposition", "attachment; filename=flag2.enc")
+      self.send_header("Content-Disposition", "attachment; filename=flag3.enc")
       self.send_header("Content-Length", str(len(blob)))
       self.end_headers()
       self.wfile.write(blob)
