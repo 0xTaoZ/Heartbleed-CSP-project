@@ -26,18 +26,25 @@
    image; no openssl needed on the host). The key isn't in every over-read, so it
    may take a few leaks.
 3. Player downloads `http://localhost:8090/flag4.pcap`.
-4. Player decrypts with the carved key. tshark ships in the attacker image, so
-   route it through `docker compose run` (folder-name independent, no host
-   install):
+4. Player decrypts with the carved key using the `decrypt_capture.py` helper in
+   the attacker image (folder-name independent, no host install):
    ```bash
    docker compose run --rm -v "$PWD:/data" -w /data attacker \
-     tshark -r flag4.pcap -o 'uat:rsa_keys:"server.key",""' -d tcp.port==4434,tls \
-     -Y http.request -T fields -e http.request.uri
+     python3 /app/decrypt_capture.py flag4.pcap server.key
    # /account?corp_secret=CTF_FLAG{...}
    ```
-   `-d tcp.port==4434,tls` tells tshark the captured port is TLS; `uat:rsa_keys`
-   loads the carved RSA private key. Because the handshake used RSA key exchange,
-   the key decrypts the pre-master secret and therefore the whole session.
+   Because the handshake used RSA key exchange, the carved key decrypts the
+   client's encrypted pre-master secret, and from that the whole session follows.
+
+   Why a helper instead of `tshark -o uat:rsa_keys` (the way this used to work):
+   tshark and ssldump are built against GnuTLS, which now refuses PKCS#1 v1.5 RSA
+   decryption as an anti-Bleichenbacher hardening (`tshark` fails with
+   `decryption failed: -49 (No certificate was found.)`, ssldump has no key
+   option at all). The helper does only the one RSA operation itself with
+   `cryptography`, derives the TLS 1.2 master secret, and hands tshark a
+   `CLIENT_RANDOM` key-log line — key-log decryption never touches RSA, so tshark
+   finishes the job. The lesson is unchanged: the leaked key alone still unlocks a
+   recorded non-forward-secret session.
 
 ## Why binary DER (the level's point)
 The old version of this level leaked the key as a single-line ASCII PEM (newlines
@@ -54,7 +61,8 @@ Carving notes:
   plant) and PKCS#8 (`PRIVATE KEY`); the carve in Hint 1 works for either because
   it keys off the shared prefix and reads the length field.
 - The plant is PKCS#1 DER (`openssl rsa -outform DER`), so the PEM wrapper is
-  `-----BEGIN RSA PRIVATE KEY-----`. tshark/Wireshark load that directly.
+  `-----BEGIN RSA PRIVATE KEY-----`. `decrypt_capture.py` loads it with
+  `cryptography` (which reads PKCS#1 and PKCS#8 alike).
 - The binary key lands in the leak right after the literal `k=` of the seeder
   request; the ASCII fields (user/pass/session/vault) sit ahead of it. The leading
   `pad=PPP…` absorbs the over-read's fixed head-loss so the key arrives intact.
@@ -78,8 +86,9 @@ recoverable by decrypting `flag4.pcap`, which requires the carved private key, s
 and used it to break the recorded session.
 
 ## Notes for the instructor
-- Needs `tcpdump` in the `vulnerable` image (capture) and `python3` + `tshark` in
-  the `attacker` image (carve + decrypt); both Dockerfiles install them.
+- Needs `tcpdump` in the `vulnerable` image (capture). The `attacker` image
+  carries `python3`, `tshark`, the `cryptography` package and
+  `decrypt_capture.py` (carve + decrypt); its Dockerfile installs them.
 - The throwaway capture server MUST use `-WWW` (or `-www`): a plain echo-mode
   `s_server` resets the handshake when its stdin is not a tty, producing a
   truncated, undecryptable pcap.

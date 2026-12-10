@@ -1,2 +1,5 @@
-# No third-party packages. The Heartbleed client uses the Python standard
-# library only (socket, struct).
+# The Heartbleed client (heartbleedExploit.py) uses the Python standard library
+# only (socket, struct). The level-4 helper (decrypt_capture.py) needs one RSA
+# private-key operation to recover a TLS pre-master secret, so it uses the
+# well-established `cryptography` package.
+cryptography>=42
