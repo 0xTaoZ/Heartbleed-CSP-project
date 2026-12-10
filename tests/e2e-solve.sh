@@ -9,10 +9,11 @@
 # levels proves they are still solvable.
 #
 # Exit status:
-#   0  core levels 1-3 all solved
-#   1  any core level failed
-# Level 4 is a bonus: its result is reported (and written to the result file)
-# but does NOT affect the exit status.
+#   0  all levels solved
+#   1  any level failed
+# Level 4 is a student-bonus level (extra credit; see level.env), but this check
+# gates on it too: now that the capture-decrypt path is fixed and reliable, a
+# level-4 regression must fail CI like any other level.
 set -uo pipefail
 
 PORTAL_URL="${PORTAL_URL:-http://localhost:8090}"
@@ -42,28 +43,6 @@ F1=; F2=; F3=; F4=
 # The portal publishes the level-3 ciphertext and the level-4 capture.
 curl -fsS "$PORTAL_URL/flag3.enc"  -o "$WORK/flag3.enc"  2>/dev/null || true
 curl -fsS "$PORTAL_URL/flag4.pcap" -o "$WORK/flag4.pcap" 2>/dev/null || true
-
-# Carve a PKCS#1 private key out of a raw leak, but only when the whole key is
-# present (length not truncated by the end of the over-read).
-cat > "$WORK/carve.py" <<'PY'
-import base64, sys, textwrap
-b = open(sys.argv[1], 'rb').read()
-i = 0
-while True:
-    j = b.find(b'\x30\x82', i)
-    if j < 0:
-        sys.exit(1)
-    if b[j+4:j+7] == b'\x02\x01\x00':          # SEQUENCE then INTEGER version 0
-        n = b[j+2]*256 + b[j+3]
-        end = j + 4 + n
-        if end <= len(b):
-            der = b[j:end]
-            b64 = '\n'.join(textwrap.wrap(base64.b64encode(der).decode(), 64))
-            open(sys.argv[2], 'w').write(
-                '-----BEGIN RSA PRIVATE KEY-----\n'+b64+'\n-----END RSA PRIVATE KEY-----\n')
-            sys.exit(0)
-    i = j + 1
-PY
 
 : > "$WORK/sessions"; : > "$WORK/vaults"; CU=; CP=
 
@@ -116,15 +95,18 @@ for batch in $(seq 1 "$BATCHES"); do
       done
     fi
 
-    # Level 4 (bonus): carve the binary private key -> tshark-decrypt the capture.
+    # Level 4: leaked private key -> decrypt the recorded TLS session. tshark's
+    # GnuTLS backend no longer decrypts straight from an RSA key, so the attacker
+    # image's decrypt_capture.py does the one RSA step itself (recover the
+    # pre-master secret) and lets tshark finish via a key-log line. The over-read
+    # can surface more than one RSA key from the server's heap, so the helper is
+    # handed the raw leak: it carves every candidate and keeps the one whose
+    # modulus matches the certificate in the capture before decrypting.
     if [ "$L4" != PASS ] && [ -s "$WORK/flag4.pcap" ]; then
-      if python3 "$WORK/carve.py" "$f" "$WORK/server.key" >/dev/null 2>&1; then
-        uri=$(docker compose run --rm -T -v "$WORK:/data" -w /data attacker \
-                tshark -r flag4.pcap -o 'uat:rsa_keys:"server.key",""' \
-                -d tcp.port==4434,tls -Y http.request -T fields -e http.request.uri 2>/dev/null | tr -d '\r')
-        g=$(printf '%s' "$uri" | grep -aoE 'CTF_FLAG\{[^}]*\}' | head -1)
-        [ -n "$g" ] && { F4=$g; [ "$g" = "$R4" ] && L4=PASS || L4=MISMATCH; }
-      fi
+      uri=$(docker compose run --rm -T -v "$WORK:/data" -w /data attacker \
+              python3 /app/decrypt_capture.py flag4.pcap "$(basename "$f")" 2>/dev/null | tr -d '\r')
+      g=$(printf '%s' "$uri" | grep -aoE 'CTF_FLAG\{[^}]*\}' | head -1)
+      [ -n "$g" ] && { F4=$g; [ "$g" = "$R4" ] && L4=PASS || L4=MISMATCH; }
     fi
   done
   rm -f "$WORK"/leak_*.bin
@@ -150,9 +132,9 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   } >> "$GITHUB_STEP_SUMMARY"
 fi
 
-if [ "$L1" = PASS ] && [ "$L2" = PASS ] && [ "$L3" = PASS ]; then
-  echo "Core levels (1-3) solved."
+if [ "$L1" = PASS ] && [ "$L2" = PASS ] && [ "$L3" = PASS ] && [ "$L4" = PASS ]; then
+  echo "All levels (1-4) solved."
   exit 0
 fi
-echo "A core level was not solved — see the table above." >&2
+echo "A level was not solved — see the table above." >&2
 exit 1
