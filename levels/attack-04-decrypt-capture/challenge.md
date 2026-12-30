@@ -33,9 +33,9 @@ session.
 - `webapp` — the portal at <http://localhost:8090>; it serves the capture at
   <http://localhost:8090/flag4.pcap>. The capture is public — only the key
   decrypts the session inside.
-- `attacker` — the Heartbleed client (`heartbleedExploit.py`), plus `python3`
-  (to carve the key) and `tshark` (to decrypt the capture). No host installs
-  needed.
+- `attacker` — the Heartbleed client (`heartbleedExploit.py`), plus `python3`,
+  `tshark`, and a `decrypt_capture.py` helper that turns the leaked key into the
+  decrypted session. No host installs needed.
 
 ## Approach
 > Assumes the lab is already up. If not, see [docs/how-to-run.md](../../docs/how-to-run.md).
@@ -84,7 +84,7 @@ PY
 The key isn't in every over-read, so re-run the leak if the carve can't find it.
 </details>
 <details><summary>Hint 2 — why the key alone is enough</summary>The capture decrypts with the key <b>alone</b> because the session used RSA key exchange (cipher <code>TLS_RSA_WITH_AES_128_CBC_SHA</code>) — there is no forward secrecy to stop you.</details>
-<details><summary>Hint 3 — download and decrypt</summary>Download the capture (<code>curl -s http://localhost:8090/flag4.pcap -o flag4.pcap</code>), then decrypt with <code>tshark</code> from the attacker image. From the folder holding <code>flag4.pcap</code> and the carved <code>server.key</code>: <code>docker compose run --rm -v "$PWD:/data" -w /data attacker tshark -r flag4.pcap -o 'uat:rsa_keys:"server.key",""' -d tcp.port==4434,tls -Y http.request -T fields -e http.request.uri</code>. Prefer a GUI? Open the pcap in Wireshark → <i>Preferences → Protocols → TLS → RSA keys list</i>, add <code>server.key</code>, then filter on <code>http</code>.</details>
+<details><summary>Hint 3 — download and decrypt</summary>Download the capture (<code>curl -s http://localhost:8090/flag4.pcap -o flag4.pcap</code>), then decrypt it with the carved key using the attacker image's helper. From the folder holding <code>flag4.pcap</code> and <code>server.key</code>: <code>docker compose run --rm -v "$PWD:/data" -w /data attacker python3 /app/decrypt_capture.py flag4.pcap server.key</code>. It prints the victim's HTTP request line. (The helper does the RSA step itself and then lets <code>tshark</code> decrypt from a key-log line: current <code>tshark</code>/GnuTLS refuses to decrypt straight from an RSA private key, so loading the key into Wireshark's <i>RSA keys list</i> no longer works either.)</details>
 <details><summary>Hint 4 — where the flag is</summary>The victim's secret is in the decrypted HTTP request line, as a query parameter: <code>corp_secret=CTF_FLAG{...}</code>.</details>
 
 ## Submitting

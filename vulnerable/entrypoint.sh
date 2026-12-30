@@ -11,6 +11,20 @@ DER=/tmp/key.der
 # the level-4 packet capture.
 SHARE=/share
 ENC="$SHARE/flag3.enc"
+PCAP="$SHARE/flag4.pcap"
+# Persistent copies of the level-4 key pair in the shared volume. The vulnerable
+# server can be restarted or recreated mid-session (restart: unless-stopped, and
+# a later `docker compose run attacker` re-evaluates the dependency graph), and a
+# container recreate gives a fresh /tmp. Regenerating the key there would desync
+# it from the already-published flag4.pcap, so the leaked key would no longer
+# decrypt the capture. Persisting the key pair here — and the capture, which
+# already lives in the volume — keeps the heap key and the capture in lockstep
+# for the life of the lab. A fresh `docker compose up` (which wipes the volume
+# via `down -v`) still starts from a brand-new key. The webapp mounts this volume
+# read-only and serves a strict path allowlist (/flag3.enc, /flag4.pcap only), so
+# these key files are never downloadable — level 4 still requires the leak.
+KEYSTORE="$SHARE/tlskey.pem"
+CERTSTORE="$SHARE/tlscert.pem"
 
 # If a command is given (e.g. `openssl version`), just run it and stop.
 if [ "$#" -gt 0 ]; then
@@ -42,8 +56,21 @@ fi
 # Self-signed cert + RSA private key. This KEY is the level-4 objective: it is
 # kept resident in the server's heap (below, planted as raw binary DER) so a
 # Heartbleed over-read leaks it, and it is the SAME key the level-4 capture used.
-"$OPENSSL" req -x509 -newkey rsa:2048 -nodes -days 365 \
-  -keyout "$KEY" -out "$CERT" -subj "/CN=vulnerable.lab" >/dev/null 2>&1
+# Reuse the persisted key pair and capture if a previous boot already produced
+# them (see KEYSTORE/CERTSTORE above), so a restart or recreate never desyncs the
+# heap key from the published capture. Only a fresh volume generates a new key.
+mkdir -p "$SHARE"
+if [ -s "$KEYSTORE" ] && [ -s "$CERTSTORE" ] && [ -s "$PCAP" ]; then
+  cp "$KEYSTORE" "$KEY"
+  cp "$CERTSTORE" "$CERT"
+  REUSE_L4=1
+else
+  "$OPENSSL" req -x509 -newkey rsa:2048 -nodes -days 365 \
+    -keyout "$KEY" -out "$CERT" -subj "/CN=vulnerable.lab" >/dev/null 2>&1
+  cp "$KEY" "$KEYSTORE"
+  cp "$CERT" "$CERTSTORE"
+  REUSE_L4=
+fi
 
 # --- Level 3: symmetric-key decrypt ----------------------------------------
 # Encrypt the level-3 flag with the vault passphrase (AES-256-CBC) and publish
@@ -72,33 +99,36 @@ fi
 # decrypts the session. It is killed right after, so LAB_FLAG_L4 never enters the
 # heap-resident :4433 server and cannot be leaked directly — only decrypted.
 CAP_PORT=4434
-PCAP="$SHARE/flag4.pcap"
-tcpdump -U -i lo -s 0 -w "$PCAP" "tcp port $CAP_PORT" >/dev/null 2>&1 &
-CAP_TCPDUMP=$!
-sleep 1
-# -WWW: answer the request over TLS (plain echo-mode s_server resets the
-# handshake when its stdin isn't a tty). The GET's query carries the flag.
-"$OPENSSL" s_server -accept "$CAP_PORT" -cert "$CERT" -key "$KEY" \
-  -cipher AES128-SHA -WWW >/dev/null 2>&1 &
-CAP_SERVER=$!
-sleep 1
-# The victim sends the flag inside an RSA-encrypted request; the throwaway server
-# need not even understand it — the bytes are on the wire and in the capture.
-printf 'GET /account?corp_secret=%s HTTP/1.0\r\n\r\n' "$LAB_FLAG_L4" \
-  | "$OPENSSL" s_client -connect localhost:"$CAP_PORT" -cipher AES128-SHA -quiet \
-      >/dev/null 2>&1 &
-CAP_CLIENT=$!
-sleep 2
-kill "$CAP_CLIENT" "$CAP_SERVER" 2>/dev/null || true
-kill -INT "$CAP_TCPDUMP" 2>/dev/null || true
-wait "$CAP_TCPDUMP" 2>/dev/null || true
-echo "[*] Level-4 victim session captured -> $PCAP (served at /flag4.pcap)"
+if [ -z "${REUSE_L4:-}" ]; then
+  tcpdump -U -i lo -s 0 -w "$PCAP" "tcp port $CAP_PORT" >/dev/null 2>&1 &
+  CAP_TCPDUMP=$!
+  sleep 1
+  # -WWW: answer the request over TLS (plain echo-mode s_server resets the
+  # handshake when its stdin isn't a tty). The GET's query carries the flag.
+  "$OPENSSL" s_server -accept "$CAP_PORT" -cert "$CERT" -key "$KEY" \
+    -cipher AES128-SHA -WWW >/dev/null 2>&1 &
+  CAP_SERVER=$!
+  sleep 1
+  # The victim sends the flag inside an RSA-encrypted request; the throwaway server
+  # need not even understand it — the bytes are on the wire and in the capture.
+  printf 'GET /account?corp_secret=%s HTTP/1.0\r\n\r\n' "$LAB_FLAG_L4" \
+    | "$OPENSSL" s_client -connect localhost:"$CAP_PORT" -cipher AES128-SHA -quiet \
+        >/dev/null 2>&1 &
+  CAP_CLIENT=$!
+  sleep 2
+  kill "$CAP_CLIENT" "$CAP_SERVER" 2>/dev/null || true
+  kill -INT "$CAP_TCPDUMP" 2>/dev/null || true
+  wait "$CAP_TCPDUMP" 2>/dev/null || true
+  echo "[*] Level-4 victim session captured -> $PCAP (served at /flag4.pcap)"
+else
+  echo "[*] Level-4 key pair and capture reused from the shared volume -> $PCAP"
+fi
 
 # Export the private key as raw binary DER so the replay loop can plant it
 # verbatim — NUL bytes and all — in the heap. The level-4 player carves it back
 # out of the over-read by its DER structure, with no ASCII armor and no text
-# encoding to reverse. PKCS#1 ("RSA PRIVATE KEY") DER, which tshark/Wireshark
-# load directly for the capture decryption.
+# encoding to reverse. PKCS#1 ("RSA PRIVATE KEY") DER; the level-4 helper loads
+# it to recover the session key and decrypt the capture.
 "$OPENSSL" rsa -in "$KEY" -outform DER -out "$DER" 2>/dev/null
 
 # The Heartbleed over-read starts a fixed offset into the request buffer, so the

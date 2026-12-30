@@ -6,14 +6,18 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-# tshark lets the player decrypt the level-4 pcap with the leaked private key.
+# tshark dissects the level-4 capture and decrypts it from a key-log line.
 RUN set -eux; \
     apt-get update; \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tshark; \
     rm -rf /var/lib/apt/lists/*
 
-# Standard library only, no third-party packages.
+# The exploit client itself is standard-library only; the level-4 decrypt helper
+# (decrypt_capture.py) needs `cryptography` for one RSA private-key operation.
 COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+
 COPY heartbleedExploit.py ./
+COPY decrypt_capture.py ./
 
 CMD ["python3", "heartbleedExploit.py", "vulnerable"]
